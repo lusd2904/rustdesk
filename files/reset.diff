@@ -28,15 +28,17 @@ index d6b87b3e5..9af07968f 100644
      std::process::Command::new("which")
          .arg(cmd)
 diff --git a/src/server/connection.rs b/src/server/connection.rs
-index de3819e6b..2857be321 100644
+index de3819e6b..4a42478cb 100644
 --- a/src/server/connection.rs
 +++ b/src/server/connection.rs
-@@ -6875,6 +6875,8 @@ fn try_activate_screen() {
-         std::thread::sleep(std::time::Duration::from_millis(30));
-         mouse_move_relative(6, 6);
-     });
-+    #[cfg(target_os = "linux")]
-+    std::thread::spawn(crate::platform::linux::reset_x11_screen_saver);
- }
+@@ -2314,6 +2314,10 @@ impl Connection<'_> {
+             let select_screen_msg = super::display_service::is_inited_msg();
  
- #[derive(Clone, Copy, PartialEq, Eq)]
+             try_activate_screen();
++            #[cfg(target_os = "linux")]
++            if self.peer_keyboard_enabled() {
++                std::thread::spawn(crate::platform::linux::reset_x11_screen_saver);
++            }
+ 
+             let displays_on_login = match select_screen_msg {
+                 Some(msg_out) => {

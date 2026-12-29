@@ -43,4 +43,5 @@ fix reset; sleep 8; vm "systemctl is-active rustdesk; ss -ltnp | grep -c 21118"
 for n in 1 2 3; do echo "#### reset, protocol client, no input, round $n"; clean; lock 100; ctl N$n 40 "$OSPW"; st; done
 echo "#### reset, a connection without any input: does the session still lock?"; clean; (ctl idle 100 & sleep 45; echo -n "+45 s: "; st; sleep 40; echo -n "+85 s: "; st; wait); st
 echo "#### reset, a connection to a locked session unlocks nothing"; clean; lock 100; ctl locked 20; st
+echo "#### reset, keyboard permission off on the host: as on master"; clean; lock 100; (sleep 7.2; vm 'rustdesk --option enable-keyboard N'; ) & ctl noperm 40 "$OSPW"; st; vm 'rustdesk --option enable-keyboard ""'
 echo "#### reset, transfer of the log"; vm 'grep -rhE "wakelock|screen saver" /home/alice/.local/share/logs /var/lib/lightdm 2>/dev/null | tail -8'

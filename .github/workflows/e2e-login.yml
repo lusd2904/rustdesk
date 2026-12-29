@@ -2,7 +2,7 @@ name: e2e-desktops
 # throwaway: the nightly (master c3ba6f9b8) in KVM guests with real display managers
 on:
   push:
-    branches: ['e2e/linux-relock4']
+    branches: ['e2e/linux-relock5']
 permissions: { contents: read, actions: read }
 jobs:
   build:
@@ -44,7 +44,7 @@ jobs:
     needs: build
     strategy:
       fail-fast: false
-      matrix: { s: [client-nightly, client-reset, idle-nightly, idle-reset] }
+      matrix: { s: [client-reset, idle-reset] }
     name: ${{ matrix.s }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
