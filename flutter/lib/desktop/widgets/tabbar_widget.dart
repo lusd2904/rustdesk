@@ -378,6 +378,11 @@ class _DesktopTabState extends State<DesktopTab>
   @override
   void onWindowFocus() {
     stateGlobal.isFocused.value = true;
+    if (isMacOS &&
+        isMainWindow &&
+        !rustDeskWinManager.getActiveWindows().contains(kMainWindowId)) {
+      rustDeskWinManager.registerActiveWindow(kMainWindowId);
+    }
   }
 
   @override

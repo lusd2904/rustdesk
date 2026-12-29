@@ -3069,6 +3069,11 @@ Future<void> onActiveWindowChanged() async {
   print(
       "[MultiWindowHandler] active window changed: ${rustDeskWinManager.getActiveWindows()}");
   if (rustDeskWinManager.getActiveWindows().isEmpty) {
+    if (isMacOS) {
+      // Keep app running in background when main window is closed on macOS;
+      // reopen from Dock / menu bar icon, or quit via Cmd+Q / menu bar Quit.
+      return;
+    }
     // close all sub windows
     try {
       if (isLinux) {
