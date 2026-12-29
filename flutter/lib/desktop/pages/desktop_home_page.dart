@@ -12,6 +12,7 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -23,7 +24,6 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
-import '../widgets/button.dart';
 
 class DesktopHomePage extends StatefulWidget {
   const DesktopHomePage({Key? key}) : super(key: key);
@@ -52,19 +52,22 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
+  final RxBool _obscurePassword = true.obs;
 
   final GlobalKey _childKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final modern = ModernThemeExtension.of(context);
     final isIncomingOnly = bind.isIncomingOnly();
     return _buildBlock(
         child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         buildLeftPane(context),
-        if (!isIncomingOnly) const VerticalDivider(width: 1),
+        if (!isIncomingOnly)
+          VerticalDivider(width: 1, thickness: 1, color: modern.border),
         if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
       ],
     ));
@@ -75,7 +78,91 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         block: _block, mask: true, use: canBeBlocked, child: child);
   }
 
+  Widget _buildBrandHeader(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
+    final appName = bind.mainGetAppNameSync();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 30,
+            height: 30,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: loadLogo(),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              appName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
+                color: modern.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopInfoCard(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: modern.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: modern.border, width: 1),
+        boxShadow: modern.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: modern.cardShadow,
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  translate("Your Desktop"),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: modern.textPrimary,
+                  ),
+                ),
+              ),
+              buildPopupMenu(context),
+            ],
+          ),
+          const SizedBox(height: 12),
+          buildIDBoard(context),
+          Divider(height: 22, thickness: 1, color: modern.border),
+          buildPasswordBoard(context),
+        ],
+      ),
+    );
+  }
+
   Widget buildLeftPane(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
     final isIncomingOnly = bind.isIncomingOnly();
     final isOutgoingOnly = bind.isOutgoingOnly();
     final children = <Widget>[
@@ -85,13 +172,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           alignment: Alignment.center,
           child: loadPowered(context),
         ),
-      Align(
-        alignment: Alignment.center,
-        child: loadLogo(),
-      ),
-      buildTip(context),
-      if (!isOutgoingOnly) buildIDBoard(context),
-      if (!isOutgoingOnly) buildPasswordBoard(context),
+      _buildBrandHeader(context),
+      if (!isOutgoingOnly) _buildDesktopInfoCard(context) else buildTip(context),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -113,8 +195,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     ];
     if (isIncomingOnly) {
       children.addAll([
-        Divider(),
+        Divider(height: 20, color: modern.border),
         OnlineStatusWidget(
+          compact: true,
           onSvcStatusChanged: () {
             if (isInHomePage()) {
               Future.delayed(Duration(milliseconds: 300), () {
@@ -122,56 +205,82 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               });
             }
           },
-        ).marginOnly(bottom: 6, right: 6)
+        ).marginOnly(left: 14, right: 14, bottom: 14)
       ]);
     }
-    final textColor = Theme.of(context).textTheme.titleLarge?.color;
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Container(
-        width: isIncomingOnly ? 280.0 : 200.0,
-        color: Theme.of(context).colorScheme.background,
-        child: Stack(
+        width: isIncomingOnly ? 280.0 : 248.0,
+        color: modern.sidebarBg,
+        child: Column(
           children: [
-            Column(
-              children: [
-                SingleChildScrollView(
-                  controller: _leftPaneScrollController,
-                  child: Column(
-                    key: _childKey,
-                    children: children,
-                  ),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _leftPaneScrollController,
+                child: Column(
+                  key: _childKey,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
                 ),
-                Expanded(child: Container())
-              ],
+              ),
             ),
+            if (!isIncomingOnly && !isOutgoingOnly)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                child: const OnlineStatusWidget(compact: true),
+              ),
             if (isOutgoingOnly)
-              Positioned(
-                bottom: 6,
-                left: 12,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
                     child: Obx(
-                      () => Icon(
-                        Icons.settings,
-                        color: _editHover.value
-                            ? textColor
-                            : Colors.grey.withOpacity(0.5),
-                        size: 22,
+                      () => Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: _editHover.value
+                              ? modern.surfaceHover
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.settings_outlined,
+                              color: _editHover.value
+                                  ? modern.textPrimary
+                                  : modern.textSecondary,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              translate('Settings'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: _editHover.value
+                                    ? modern.textPrimary
+                                    : modern.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    onTap: () => {
-                      if (DesktopSettingPage.tabKeys.isNotEmpty)
-                        {
-                          DesktopSettingPage.switch2page(
-                              DesktopSettingPage.tabKeys[0])
-                        }
+                    onTap: () {
+                      if (DesktopSettingPage.tabKeys.isNotEmpty) {
+                        DesktopSettingPage.switch2page(
+                            DesktopSettingPage.tabKeys[0]);
+                      }
                     },
                     onHover: (value) => _editHover.value = value,
                   ),
                 ),
-              )
+              ),
           ],
         ),
       ),
@@ -179,102 +288,122 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   buildRightPane(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: modern.canvasBg,
       child: ConnectionPage(),
     );
   }
 
-  buildIDBoard(BuildContext context) {
-    final model = gFFI.serverModel;
-    return Container(
-      margin: const EdgeInsets.only(left: 20, right: 11),
-      height: 57,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Container(
-            width: 2,
-            decoration: const BoxDecoration(color: MyTheme.accent),
-          ).marginOnly(top: 5),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 7),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    height: 25,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          translate("ID"),
-                          style: TextStyle(
-                              fontSize: 14,
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.color
-                                  ?.withOpacity(0.5)),
-                        ).marginOnly(top: 5),
-                        buildPopupMenu(context)
-                      ],
-                    ),
-                  ),
-                  Flexible(
-                    child: GestureDetector(
-                      onDoubleTap: () {
-                        Clipboard.setData(
-                            ClipboardData(text: model.serverId.text));
-                        showToast(translate("Copied"));
-                      },
-                      child: TextFormField(
-                        controller: model.serverId,
-                        readOnly: true,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.only(top: 10, bottom: 10),
-                        ),
-                        style: TextStyle(
-                          fontSize: 22,
-                        ),
-                      ).workaroundFreezeLinuxMint(),
-                    ),
-                  )
-                ],
+  Widget _sidebarIconButton({
+    required BuildContext context,
+    required String tooltip,
+    required Widget icon,
+    required VoidCallback onTap,
+    required RxBool hover,
+  }) {
+    final modern = ModernThemeExtension.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onHover: (v) => hover.value = v,
+        onTap: onTap,
+        child: Obx(() => Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: hover.value ? modern.surfaceHover : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
               ),
-            ),
-          ),
-        ],
+              child: icon,
+            )),
       ),
     );
   }
 
-  Widget buildPopupMenu(BuildContext context) {
-    final textColor = Theme.of(context).textTheme.titleLarge?.color;
-    RxBool hover = false.obs;
-    return InkWell(
-      onTap: DesktopTabPage.onAddSetting,
-      child: Tooltip(
-        message: translate('Settings'),
-        child: Obx(
-          () => CircleAvatar(
-            radius: 15,
-            backgroundColor: hover.value
-                ? Theme.of(context).scaffoldBackgroundColor
-                : Theme.of(context).colorScheme.background,
-            child: Icon(
-              Icons.more_vert_outlined,
-              size: 20,
-              color: hover.value ? textColor : textColor?.withOpacity(0.5),
-            ),
+  buildIDBoard(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
+    final model = gFFI.serverModel;
+    final copyHover = false.obs;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          translate("ID"),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: modern.textSecondary,
           ),
         ),
-      ),
-      onHover: (value) => hover.value = value,
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: GestureDetector(
+                onDoubleTap: () {
+                  Clipboard.setData(ClipboardData(text: model.serverId.text));
+                  showToast(translate("Copied"));
+                },
+                child: TextFormField(
+                  controller: model.serverId,
+                  readOnly: true,
+                  decoration: const InputDecoration(
+                    filled: false,
+                    isDense: true,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(vertical: 2),
+                  ),
+                  style: ModernTypography.monoStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                    color: modern.textPrimary,
+                    letterSpacing: 0.4,
+                  ),
+                ).workaroundFreezeLinuxMint(),
+              ),
+            ),
+            const SizedBox(width: 4),
+            _sidebarIconButton(
+              context: context,
+              tooltip: translate('Copy'),
+              hover: copyHover,
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: model.serverId.text));
+                showToast(translate("Copied"));
+              },
+              icon: Obx(() => Icon(
+                    Icons.copy_rounded,
+                    size: 16,
+                    color: copyHover.value
+                        ? modern.textPrimary
+                        : modern.textTertiary,
+                  )),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget buildPopupMenu(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
+    final RxBool hover = false.obs;
+    return _sidebarIconButton(
+      context: context,
+      tooltip: translate('Settings'),
+      hover: hover,
+      onTap: DesktopTabPage.onAddSetting,
+      icon: Obx(() => Icon(
+            Icons.more_horiz_rounded,
+            size: 18,
+            color: hover.value ? modern.textPrimary : modern.textTertiary,
+          )),
     );
   }
 
@@ -289,100 +418,128 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   buildPasswordBoard2(BuildContext context, ServerModel model) {
-    RxBool refreshHover = false.obs;
-    RxBool editHover = false.obs;
-    final textColor = Theme.of(context).textTheme.titleLarge?.color;
+    final modern = ModernThemeExtension.of(context);
+    final RxBool eyeHover = false.obs;
+    final RxBool refreshHover = false.obs;
+    final RxBool editHover = false.obs;
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
-    return Container(
-      margin: EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Container(
-            width: 2,
-            height: 52,
-            decoration: BoxDecoration(color: MyTheme.accent),
+    final hasPassword = showOneTime &&
+        model.serverPasswd.text.isNotEmpty &&
+        model.serverPasswd.text != '-';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AutoSizeText(
+          translate("One-time Password"),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: modern.textSecondary,
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 7),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AutoSizeText(
-                    translate("One-time Password"),
-                    style: TextStyle(
-                        fontSize: 14, color: textColor?.withOpacity(0.5)),
-                    maxLines: 1,
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onDoubleTap: () {
-                            if (showOneTime) {
-                              Clipboard.setData(
-                                  ClipboardData(text: model.serverPasswd.text));
-                              showToast(translate("Copied"));
-                            }
-                          },
-                          child: TextFormField(
-                            controller: model.serverPasswd,
-                            readOnly: true,
-                            decoration: InputDecoration(
-                              border: InputBorder.none,
-                              contentPadding:
-                                  EdgeInsets.only(top: 14, bottom: 10),
-                            ),
-                            style: TextStyle(fontSize: 15),
-                          ).workaroundFreezeLinuxMint(),
-                        ),
+          maxLines: 1,
+        ),
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: GestureDetector(
+                onDoubleTap: () {
+                  if (showOneTime) {
+                    Clipboard.setData(
+                        ClipboardData(text: model.serverPasswd.text));
+                    showToast(translate("Copied"));
+                  }
+                },
+                child: Obx(() => TextFormField(
+                      controller: model.serverPasswd,
+                      readOnly: true,
+                      obscureText: hasPassword && _obscurePassword.value,
+                      obscuringCharacter: '•',
+                      decoration: const InputDecoration(
+                        filled: false,
+                        isDense: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(vertical: 2),
                       ),
-                      if (showOneTime)
-                        AnimatedRotationWidget(
-                          onPressed: () => bind.mainUpdateTemporaryPassword(),
-                          child: Tooltip(
-                            message: translate('Refresh Password'),
-                            child: Obx(() => RotatedBox(
-                                quarterTurns: 2,
-                                child: Icon(
-                                  Icons.refresh,
-                                  color: refreshHover.value
-                                      ? textColor
-                                      : Color(0xFFDDDDDD),
-                                  size: 22,
-                                ))),
-                          ),
-                          onHover: (value) => refreshHover.value = value,
-                        ).marginOnly(right: 8, top: 4),
-                      if (!bind.isDisableSettings())
-                        InkWell(
-                          child: Tooltip(
-                            message: translate('Change Password'),
-                            child: Obx(
-                              () => Icon(
-                                Icons.edit,
-                                color: editHover.value
-                                    ? textColor
-                                    : Color(0xFFDDDDDD),
-                                size: 22,
-                              ).marginOnly(right: 8, top: 4),
-                            ),
-                          ),
-                          onTap: () => DesktopSettingPage.switch2page(
-                              SettingsTabKey.safety),
-                          onHover: (value) => editHover.value = value,
-                        ),
-                    ],
-                  ),
-                ],
+                      style: ModernTypography.monoStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: modern.textPrimary,
+                        letterSpacing: 0.8,
+                      ),
+                    ).workaroundFreezeLinuxMint()),
               ),
             ),
-          ),
-        ],
-      ),
+            if (hasPassword)
+              Obx(() => _sidebarIconButton(
+                    context: context,
+                    tooltip: _obscurePassword.value
+                        ? translate('Show')
+                        : translate('Hide'),
+                    hover: eyeHover,
+                    onTap: () =>
+                        _obscurePassword.value = !_obscurePassword.value,
+                    icon: Icon(
+                      _obscurePassword.value
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 16,
+                      color: eyeHover.value
+                          ? modern.textPrimary
+                          : modern.textTertiary,
+                    ),
+                  )),
+            if (showOneTime)
+              AnimatedRotationWidget(
+                onPressed: () => bind.mainUpdateTemporaryPassword(),
+                child: Tooltip(
+                  message: translate('Refresh Password'),
+                  child: Obx(() => Container(
+                        width: 26,
+                        height: 26,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: refreshHover.value
+                              ? modern.surfaceHover
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: RotatedBox(
+                          quarterTurns: 2,
+                          child: Icon(
+                            Icons.refresh_rounded,
+                            color: refreshHover.value
+                                ? modern.textPrimary
+                                : modern.textTertiary,
+                            size: 16,
+                          ),
+                        ),
+                      )),
+                ),
+                onHover: (value) => refreshHover.value = value,
+              ),
+            if (!bind.isDisableSettings())
+              _sidebarIconButton(
+                context: context,
+                tooltip: translate('Change Password'),
+                hover: editHover,
+                onTap: () =>
+                    DesktopSettingPage.switch2page(SettingsTabKey.safety),
+                icon: Obx(() => Icon(
+                      Icons.edit_outlined,
+                      size: 15,
+                      color: editHover.value
+                          ? modern.textPrimary
+                          : modern.textTertiary,
+                    )),
+              ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -618,93 +775,109 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
     }
 
+    final modern = ModernThemeExtension.of(context);
     return Stack(
       children: [
         Container(
           margin: EdgeInsets.fromLTRB(
-              0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
-          child: Container(
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Color.fromARGB(255, 226, 66, 188),
-                  Color.fromARGB(255, 244, 114, 124),
-                ],
-              )),
-              padding: EdgeInsets.all(20),
-              child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: (title.isNotEmpty
-                          ? <Widget>[
-                              Center(
+              14, marginTop, 14, bind.isIncomingOnly() ? marginTop : 0),
+          decoration: BoxDecoration(
+            color: modern.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: modern.borderStrong, width: 1),
+            boxShadow: modern.isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: modern.cardShadow,
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: (title.isNotEmpty
+                      ? <Widget>[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Text(
+                              translate(title),
+                              style: TextStyle(
+                                  color: modern.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13),
+                            ),
+                          ),
+                        ]
+                      : <Widget>[]) +
+                  <Widget>[
+                    if (content.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.only(
+                            bottom: btnText.isNotEmpty ? 12 : 0),
+                        child: Text(
+                          translate(content),
+                          style: TextStyle(
+                              height: 1.45,
+                              color: modern.textSecondary,
+                              fontWeight: FontWeight.normal,
+                              fontSize: 12),
+                        ),
+                      )
+                  ] +
+                  (btnText.isNotEmpty
+                      ? <Widget>[
+                          SizedBox(
+                            width: double.infinity,
+                            height: 32,
+                            child: ElevatedButton(
+                              onPressed: onPressed,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: modern.accent,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: Text(
+                                translate(btnText),
+                                style: const TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          )
+                        ]
+                      : <Widget>[]) +
+                  (help != null
+                      ? <Widget>[
+                          Center(
+                              child: InkWell(
+                                  onTap: () async =>
+                                      await launchUrl(Uri.parse(link!)),
                                   child: Text(
-                                translate(title),
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15),
-                              ).marginOnly(bottom: 6)),
-                            ]
-                          : <Widget>[]) +
-                      <Widget>[
-                        if (content.isNotEmpty)
-                          Text(
-                            translate(content),
-                            style: TextStyle(
-                                height: 1.5,
-                                color: Colors.white,
-                                fontWeight: FontWeight.normal,
-                                fontSize: 13),
-                          ).marginOnly(bottom: 20)
-                      ] +
-                      (btnText.isNotEmpty
-                          ? <Widget>[
-                              Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    FixedWidthButton(
-                                      width: 150,
-                                      padding: 8,
-                                      isOutline: true,
-                                      text: translate(btnText),
-                                      textColor: Colors.white,
-                                      borderColor: Colors.white,
-                                      textSize: 20,
-                                      radius: 10,
-                                      onTap: onPressed,
-                                    )
-                                  ])
-                            ]
-                          : <Widget>[]) +
-                      (help != null
-                          ? <Widget>[
-                              Center(
-                                  child: InkWell(
-                                      onTap: () async =>
-                                          await launchUrl(Uri.parse(link!)),
-                                      child: Text(
-                                        translate(help),
-                                        style: TextStyle(
-                                            decoration:
-                                                TextDecoration.underline,
-                                            color: Colors.white,
-                                            fontSize: 12),
-                                      )).marginOnly(top: 6)),
-                            ]
-                          : <Widget>[]))),
+                                    translate(help),
+                                    style: TextStyle(
+                                        decoration: TextDecoration.underline,
+                                        color: modern.accent,
+                                        fontSize: 12),
+                                  )).marginOnly(top: 8)),
+                        ]
+                      : <Widget>[])),
         ),
         if (closeButton != null && closeButton == true)
           Positioned(
-            top: 18,
-            right: 0,
+            top: marginTop + 2,
+            right: 16,
             child: IconButton(
+              splashRadius: 14,
               icon: Icon(
-                Icons.close,
-                color: Colors.white,
-                size: 20,
+                Icons.close_rounded,
+                color: modern.textTertiary,
+                size: 16,
               ),
               onPressed: closeCard,
             ),

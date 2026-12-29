@@ -34,6 +34,7 @@ import 'mobile/pages/file_manager_page.dart';
 import 'mobile/pages/remote_page.dart';
 import 'mobile/pages/view_camera_page.dart';
 import 'mobile/pages/terminal_page.dart';
+import 'desktop/theme/modern_theme.dart';
 import 'desktop/pages/remote_page.dart' as desktop_remote;
 import 'desktop/pages/file_manager_page.dart' as desktop_file_manager;
 import 'desktop/pages/view_camera_page.dart' as desktop_view_camera;
@@ -270,24 +271,93 @@ class MyTheme {
     ),
   );
 
-  static SwitchThemeData switchTheme() {
+  static SwitchThemeData switchTheme({bool isDark = false}) {
+    final splashRadius =
+        (isDesktop || isWebDesktop) ? 0.0 : kRadialReactionRadius;
+    if (!isDesktop) {
+      return SwitchThemeData(splashRadius: splashRadius);
+    }
+    final accent =
+        isDark ? ModernColors.darkAccent : ModernColors.lightAccent;
+    final offTrack =
+        isDark ? ModernColors.darkSurfaceHover : const Color(0xFFE5E7EB);
     return SwitchThemeData(
-        splashRadius: (isDesktop || isWebDesktop) ? 0 : kRadialReactionRadius);
+      splashRadius: splashRadius,
+      thumbColor: MaterialStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(MaterialState.disabled)) {
+          return isDark ? Colors.white38 : Colors.white70;
+        }
+        return Colors.white;
+      }),
+      trackColor: MaterialStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(MaterialState.selected)) {
+          return accent.withOpacity(
+              states.contains(MaterialState.disabled) ? 0.45 : 1.0);
+        }
+        return offTrack;
+      }),
+      trackOutlineColor:
+          MaterialStateProperty.all<Color?>(Colors.transparent),
+    );
   }
 
-  static RadioThemeData radioTheme() {
+  static RadioThemeData radioTheme({bool isDark = false}) {
+    final splashRadius =
+        (isDesktop || isWebDesktop) ? 0.0 : kRadialReactionRadius;
+    if (!isDesktop) {
+      return RadioThemeData(splashRadius: splashRadius);
+    }
+    final accent =
+        isDark ? ModernColors.darkAccent : ModernColors.lightAccent;
     return RadioThemeData(
-        splashRadius: (isDesktop || isWebDesktop) ? 0 : kRadialReactionRadius);
+      splashRadius: splashRadius,
+      fillColor: MaterialStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(MaterialState.selected)) {
+          return accent;
+        }
+        return isDark
+            ? ModernColors.darkTextTertiary
+            : ModernColors.lightTextTertiary;
+      }),
+    );
   }
 
   // Checkbox
-  static const CheckboxThemeData checkboxTheme = CheckboxThemeData(
+  static final CheckboxThemeData checkboxTheme = CheckboxThemeData(
     splashRadius: 0,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.all(
         Radius.circular(5),
       ),
     ),
+    fillColor: isDesktop
+        ? MaterialStateProperty.resolveWith<Color?>((states) {
+            if (states.contains(MaterialState.selected)) {
+              return ModernColors.lightAccent;
+            }
+            return Colors.transparent;
+          })
+        : null,
+  );
+
+  static final CheckboxThemeData checkboxThemeDark = CheckboxThemeData(
+    splashRadius: 0,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(
+        Radius.circular(5),
+      ),
+    ),
+    fillColor: isDesktop
+        ? MaterialStateProperty.resolveWith<Color?>((states) {
+            if (states.contains(MaterialState.selected)) {
+              return ModernColors.darkAccent;
+            }
+            return Colors.transparent;
+          })
+        : null,
+    side: isDesktop
+        ? const BorderSide(color: ModernColors.darkBorderStrong, width: 1.4)
+        : null,
   );
 
   // TextButton
@@ -373,42 +443,88 @@ class MyTheme {
     // https://stackoverflow.com/questions/77537315/after-upgrading-to-flutter-3-16-the-app-bar-background-color-button-size-and
     useMaterial3: false,
     brightness: Brightness.light,
-    hoverColor: Color.fromARGB(255, 224, 224, 224),
-    scaffoldBackgroundColor: Colors.white,
-    dialogBackgroundColor: Colors.white,
+    hoverColor:
+        isDesktop ? ModernColors.lightSurfaceHover : Color.fromARGB(255, 224, 224, 224),
+    scaffoldBackgroundColor:
+        isDesktop ? ModernColors.lightCanvasBg : Colors.white,
+    dialogBackgroundColor:
+        isDesktop ? ModernColors.lightSurface : Colors.white,
+    dividerColor: isDesktop ? ModernColors.lightBorder : null,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
     dialogTheme: DialogTheme(
-      elevation: 15,
+      elevation: isDesktop ? 12 : 15,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.0),
+        borderRadius: BorderRadius.circular(isDesktop ? 14.0 : 18.0),
         side: BorderSide(
           width: 1,
-          color: grayBg,
+          color: isDesktop ? ModernColors.lightBorder : grayBg,
         ),
       ),
     ),
     scrollbarTheme: scrollbarTheme,
     inputDecorationTheme: isDesktop
         ? InputDecorationTheme(
-            fillColor: grayBg,
+            fillColor: ModernColors.lightSurface,
             filled: true,
             isDense: true,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
+              borderSide:
+                  const BorderSide(color: ModernColors.lightBorderStrong, width: 1),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide:
+                  const BorderSide(color: ModernColors.lightBorderStrong, width: 1),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide:
+                  const BorderSide(color: ModernColors.lightAccent, width: 1.5),
+            ),
+            disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide:
+                  const BorderSide(color: ModernColors.lightBorder, width: 1),
             ),
           )
         : null,
-    textTheme: const TextTheme(
-        titleLarge: TextStyle(fontSize: 19, color: Colors.black87),
-        titleSmall: TextStyle(fontSize: 14, color: Colors.black87),
-        bodySmall: TextStyle(fontSize: 12, color: Colors.black87, height: 1.25),
-        bodyMedium:
-            TextStyle(fontSize: 14, color: Colors.black87, height: 1.25),
-        labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
-    cardColor: grayBg,
-    hintColor: Color(0xFFAAAAAA),
+    textTheme: TextTheme(
+        titleLarge: TextStyle(
+            fontSize: 19,
+            fontWeight: isDesktop ? FontWeight.w600 : null,
+            color: isDesktop ? ModernColors.lightTextPrimary : Colors.black87,
+            fontFamilyFallback:
+                isDesktop ? ModernTypography.sansFallback : null),
+        titleSmall: TextStyle(
+            fontSize: 14,
+            fontWeight: isDesktop ? FontWeight.w500 : null,
+            color: isDesktop ? ModernColors.lightTextPrimary : Colors.black87,
+            fontFamilyFallback:
+                isDesktop ? ModernTypography.sansFallback : null),
+        bodySmall: TextStyle(
+            fontSize: 12,
+            color: isDesktop ? ModernColors.lightTextSecondary : Colors.black87,
+            height: 1.35,
+            fontFamilyFallback:
+                isDesktop ? ModernTypography.sansFallback : null),
+        bodyMedium: TextStyle(
+            fontSize: 14,
+            color: isDesktop ? ModernColors.lightTextPrimary : Colors.black87,
+            height: 1.35,
+            fontFamilyFallback:
+                isDesktop ? ModernTypography.sansFallback : null),
+        labelLarge: TextStyle(
+            fontSize: 15.0,
+            color: isDesktop ? ModernColors.lightAccent : MyTheme.accent80,
+            fontFamilyFallback:
+                isDesktop ? ModernTypography.sansFallback : null)),
+    cardColor: isDesktop ? ModernColors.lightSurface : grayBg,
+    hintColor: isDesktop ? ModernColors.lightTextTertiary : Color(0xFFAAAAAA),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.black87,
@@ -421,15 +537,20 @@ class MyTheme {
         ? TextButtonThemeData(
             style: TextButton.styleFrom(
               splashFactory: NoSplash.splashFactory,
+              foregroundColor:
+                  isDesktop ? ModernColors.lightAccent : null,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18.0),
+                borderRadius: BorderRadius.circular(isDesktop ? 8.0 : 18.0),
               ),
             ),
           )
         : mobileTextButtonTheme,
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: MyTheme.accent,
+        elevation: isDesktop ? 0 : null,
+        shadowColor: isDesktop ? Colors.transparent : null,
+        backgroundColor: isDesktop ? ModernColors.lightAccent : MyTheme.accent,
+        foregroundColor: isDesktop ? Colors.white : null,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.0),
         ),
@@ -437,79 +558,141 @@ class MyTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: grayBg,
-        foregroundColor: Colors.black87,
+        backgroundColor: isDesktop ? ModernColors.lightSurface : grayBg,
+        foregroundColor:
+            isDesktop ? ModernColors.lightTextPrimary : Colors.black87,
+        side: isDesktop
+            ? const BorderSide(color: ModernColors.lightBorderStrong, width: 1)
+            : null,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.0),
         ),
       ),
     ),
-    switchTheme: switchTheme(),
-    radioTheme: radioTheme(),
+    switchTheme: switchTheme(isDark: false),
+    radioTheme: radioTheme(isDark: false),
     checkboxTheme: checkboxTheme,
     listTileTheme: listTileTheme,
     menuBarTheme: MenuBarThemeData(
         style:
             MenuStyle(backgroundColor: MaterialStatePropertyAll(Colors.white))),
     colorScheme: ColorScheme.light(
-        primary: Colors.blue, secondary: accent, background: grayBg),
+        primary: isDesktop ? ModernColors.lightAccent : Colors.blue,
+        secondary: isDesktop ? ModernColors.lightAccent : accent,
+        background: isDesktop ? ModernColors.lightSidebarBg : grayBg,
+        surface: isDesktop ? ModernColors.lightSurface : Colors.white),
     popupMenuTheme: PopupMenuThemeData(
-        color: Colors.white,
+        color: isDesktop ? ModernColors.lightSurface : Colors.white,
+        elevation: isDesktop ? 8 : null,
         shape: RoundedRectangleBorder(
           side: BorderSide(
-              color: (isDesktop || isWebDesktop)
-                  ? Color(0xFFECECEC)
-                  : Colors.transparent),
-          borderRadius: BorderRadius.all(Radius.circular(8.0)),
+              color: isDesktop
+                  ? ModernColors.lightBorderStrong
+                  : (isWebDesktop ? Color(0xFFECECEC) : Colors.transparent)),
+          borderRadius: BorderRadius.all(Radius.circular(isDesktop ? 12.0 : 8.0)),
         )),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.light,
       TabbarTheme.light,
+      ModernThemeExtension.light,
     ],
   );
   static ThemeData darkTheme = ThemeData(
     useMaterial3: false,
     brightness: Brightness.dark,
-    hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    hoverColor:
+        isDesktop ? ModernColors.darkSurfaceHover : Color.fromARGB(255, 45, 46, 53),
+    scaffoldBackgroundColor:
+        isDesktop ? ModernColors.darkCanvasBg : Color(0xFF18191E),
+    dialogBackgroundColor:
+        isDesktop ? ModernColors.darkSurface : Color(0xFF18191E),
+    dividerColor: isDesktop ? ModernColors.darkBorder : null,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
     dialogTheme: DialogTheme(
-      elevation: 15,
+      elevation: isDesktop ? 12 : 15,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.0),
+        borderRadius: BorderRadius.circular(isDesktop ? 14.0 : 18.0),
         side: BorderSide(
           width: 1,
-          color: Color(0xFF24252B),
+          color: isDesktop ? ModernColors.darkBorderStrong : Color(0xFF24252B),
         ),
       ),
     ),
     scrollbarTheme: scrollbarThemeDark,
     inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
-            fillColor: Color(0xFF24252B),
+            fillColor: isDesktop ? ModernColors.darkSurfaceSubtle : Color(0xFF24252B),
             filled: true,
             isDense: true,
+            contentPadding: isDesktop
+                ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
+                : null,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(isDesktop ? 10 : 8),
+              borderSide: isDesktop
+                  ? const BorderSide(color: ModernColors.darkBorderStrong, width: 1)
+                  : const BorderSide(),
             ),
+            enabledBorder: isDesktop
+                ? OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide:
+                        const BorderSide(color: ModernColors.darkBorderStrong, width: 1),
+                  )
+                : null,
+            focusedBorder: isDesktop
+                ? OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide:
+                        const BorderSide(color: ModernColors.darkAccent, width: 1.5),
+                  )
+                : null,
+            disabledBorder: isDesktop
+                ? OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide:
+                        const BorderSide(color: ModernColors.darkBorder, width: 1),
+                  )
+                : null,
           )
         : null,
-    textTheme: const TextTheme(
-      titleLarge: TextStyle(fontSize: 19),
-      titleSmall: TextStyle(fontSize: 14),
-      bodySmall: TextStyle(fontSize: 12, height: 1.25),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.25),
+    textTheme: TextTheme(
+      titleLarge: TextStyle(
+          fontSize: 19,
+          fontWeight: isDesktop ? FontWeight.w600 : null,
+          color: isDesktop ? ModernColors.darkTextPrimary : null,
+          fontFamilyFallback:
+              isDesktop ? ModernTypography.sansFallback : null),
+      titleSmall: TextStyle(
+          fontSize: 14,
+          fontWeight: isDesktop ? FontWeight.w500 : null,
+          color: isDesktop ? ModernColors.darkTextPrimary : null,
+          fontFamilyFallback:
+              isDesktop ? ModernTypography.sansFallback : null),
+      bodySmall: TextStyle(
+          fontSize: 12,
+          color: isDesktop ? ModernColors.darkTextSecondary : null,
+          height: 1.35,
+          fontFamilyFallback:
+              isDesktop ? ModernTypography.sansFallback : null),
+      bodyMedium: TextStyle(
+          fontSize: 14,
+          color: isDesktop ? ModernColors.darkTextPrimary : null,
+          height: 1.35,
+          fontFamilyFallback:
+              isDesktop ? ModernTypography.sansFallback : null),
       labelLarge: TextStyle(
-        fontSize: 16.0,
+        fontSize: 15.0,
         fontWeight: FontWeight.bold,
-        color: accent80,
+        color: isDesktop ? ModernColors.darkAccentHover : accent80,
+        fontFamilyFallback: isDesktop ? ModernTypography.sansFallback : null,
       ),
     ),
-    cardColor: Color(0xFF24252B),
+    cardColor: isDesktop ? ModernColors.darkSurface : Color(0xFF24252B),
+    hintColor: isDesktop ? ModernColors.darkTextTertiary : null,
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
@@ -523,16 +706,19 @@ class MyTheme {
             style: TextButton.styleFrom(
               splashFactory: NoSplash.splashFactory,
               disabledForegroundColor: Colors.white70,
-              foregroundColor: Colors.white70,
+              foregroundColor:
+                  isDesktop ? ModernColors.darkAccentHover : Colors.white70,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18.0),
+                borderRadius: BorderRadius.circular(isDesktop ? 8.0 : 18.0),
               ),
             ),
           )
         : mobileTextButtonTheme,
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: MyTheme.accent,
+        elevation: isDesktop ? 0 : null,
+        shadowColor: isDesktop ? Colors.transparent : null,
+        backgroundColor: isDesktop ? ModernColors.darkAccent : MyTheme.accent,
         foregroundColor: Colors.white,
         disabledForegroundColor: Colors.white70,
         disabledBackgroundColor: Colors.white10,
@@ -543,36 +729,49 @@ class MyTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: Color(0xFF24252B),
-        side: BorderSide(color: Colors.white12, width: 0.5),
-        disabledForegroundColor: Colors.white70,
-        foregroundColor: Colors.white70,
+        backgroundColor:
+            isDesktop ? ModernColors.darkSurface : Color(0xFF24252B),
+        side: BorderSide(
+            color: isDesktop ? ModernColors.darkBorderStrong : Colors.white12,
+            width: isDesktop ? 1 : 0.5),
+        disabledForegroundColor: Colors.white54,
+        foregroundColor:
+            isDesktop ? ModernColors.darkTextPrimary : Colors.white70,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.0),
         ),
       ),
     ),
-    switchTheme: switchTheme(),
-    radioTheme: radioTheme(),
-    checkboxTheme: checkboxTheme,
+    switchTheme: switchTheme(isDark: true),
+    radioTheme: radioTheme(isDark: true),
+    checkboxTheme: checkboxThemeDark,
     listTileTheme: listTileTheme,
     menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-            backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
+            backgroundColor: MaterialStatePropertyAll(
+                isDesktop ? ModernColors.darkSurface : Color(0xFF121212)))),
     colorScheme: ColorScheme.dark(
-      primary: Colors.blue,
-      secondary: accent,
-      background: Color(0xFF24252B),
+      primary: isDesktop ? ModernColors.darkAccent : Colors.blue,
+      secondary: isDesktop ? ModernColors.darkAccent : accent,
+      background: isDesktop ? ModernColors.darkSidebarBg : Color(0xFF24252B),
+      surface: isDesktop ? ModernColors.darkSurface : Color(0xFF24252B),
     ),
     popupMenuTheme: PopupMenuThemeData(
+        color: isDesktop ? ModernColors.darkSurface : null,
+        elevation: isDesktop ? 10 : null,
         shape: RoundedRectangleBorder(
-      side: BorderSide(color: Colors.white24),
-      borderRadius: BorderRadius.all(Radius.circular(8.0)),
-    )),
+          side: BorderSide(
+              color: isDesktop
+                  ? ModernColors.darkBorderStrong
+                  : Colors.white24),
+          borderRadius:
+              BorderRadius.all(Radius.circular(isDesktop ? 12.0 : 8.0)),
+        )),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.dark,
       TabbarTheme.dark,
+      ModernThemeExtension.dark,
     ],
   );
 

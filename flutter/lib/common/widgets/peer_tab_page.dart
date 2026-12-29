@@ -8,6 +8,7 @@ import 'package:flutter_hbb/common/widgets/my_group.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
 import 'package:flutter_hbb/common/widgets/peer_card.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
 import 'package:flutter_hbb/desktop/widgets/material_mod_popup_menu.dart'
     as mod_menu;
@@ -106,30 +107,39 @@ class _PeerTabPageState extends State<PeerTabPage>
       return model.multiSelectionMode ? createMultiSelectionBar(model) : widget;
     }
 
+    final modern = ModernThemeExtension.of(context);
+    final isModernDesktop = isDesktop && stateGlobal.isPortrait.isFalse;
     return Column(
       textBaseline: TextBaseline.ideographic,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Obx(() => SizedBox(
-              height: 32,
-              child: Container(
-                padding: stateGlobal.isPortrait.isTrue
-                    ? EdgeInsets.symmetric(horizontal: 2)
-                    : null,
-                child: selectionWrap(Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                        child: visibleContextMenuListener(
-                            _createSwitchBar(context))),
-                    if (stateGlobal.isPortrait.isTrue)
-                      ..._portraitRightActions(context)
-                    else
-                      ..._landscapeRightActions(context)
-                  ],
-                )),
-              ),
-            ).paddingOnly(right: stateGlobal.isPortrait.isTrue ? 0 : 12)),
+        Obx(() => Container(
+              height: isModernDesktop ? 40 : 32,
+              decoration: isModernDesktop && !modern.isDark
+                  ? BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: modern.border, width: 1),
+                      ),
+                    )
+                  : null,
+              padding: stateGlobal.isPortrait.isTrue
+                  ? const EdgeInsets.symmetric(horizontal: 2)
+                  : null,
+              child: selectionWrap(Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                      child: visibleContextMenuListener(
+                          _createSwitchBar(context))),
+                  if (stateGlobal.isPortrait.isTrue)
+                    ..._portraitRightActions(context)
+                  else
+                    ..._landscapeRightActions(context)
+                ],
+              )),
+            ).paddingOnly(
+                right:
+                    stateGlobal.isPortrait.isTrue ? 0 : (isModernDesktop ? 0 : 12))),
         _createPeersView(),
       ],
     );
@@ -137,6 +147,105 @@ class _PeerTabPageState extends State<PeerTabPage>
 
   Widget _createSwitchBar(BuildContext context) {
     final model = Provider.of<PeerTabModel>(context);
+    if (isDesktop && stateGlobal.isPortrait.isFalse) {
+      final modern = ModernThemeExtension.of(context);
+      var counter = -1;
+      final list = ReorderableListView(
+        buildDefaultDragHandles: false,
+        onReorder: model.reorder,
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        children: model.visibleEnabledOrderedIndexs.map((t) {
+          final selected = model.currentTab == t;
+          final hover = false.obs;
+          counter += 1;
+          return ReorderableDragStartListener(
+            key: ValueKey(t),
+            index: counter,
+            child: Obx(() {
+              final textColor = selected
+                  ? (modern.isDark ? modern.textPrimary : modern.accent)
+                  : (hover.value ? modern.textPrimary : modern.textSecondary);
+              final decoration = modern.isDark
+                  ? BoxDecoration(
+                      color: selected
+                          ? modern.surfaceHover
+                          : (hover.value
+                              ? modern.surfaceHover.withOpacity(0.55)
+                              : Colors.transparent),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: selected
+                            ? modern.borderStrong
+                            : Colors.transparent,
+                        width: 1,
+                      ),
+                    )
+                  : BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          width: 2,
+                          color: selected ? modern.accent : Colors.transparent,
+                        ),
+                      ),
+                    );
+              return Tooltip(
+                preferBelow: false,
+                message: model.tabTooltip(t),
+                child: InkWell(
+                  hoverColor: Colors.transparent,
+                  splashColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  onTap: isOptionFixed(kOptionPeerTabIndex)
+                      ? null
+                      : () async {
+                          await handleTabSelection(t);
+                          await bind.setLocalFlutterOption(
+                              k: kOptionPeerTabIndex, v: t.toString());
+                        },
+                  onHover: (value) => hover.value = value,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    alignment: Alignment.center,
+                    margin: EdgeInsets.symmetric(
+                        horizontal: modern.isDark ? 2 : 0),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: modern.isDark ? 12 : 10),
+                    decoration: decoration,
+                    child: Text(
+                      model.tabTooltip(t),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          );
+        }).toList(),
+      );
+      if (modern.isDark) {
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: modern.surfaceSubtle,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: modern.border, width: 1),
+            ),
+            child: list,
+          ),
+        );
+      }
+      return list;
+    }
+
     var counter = -1;
     return ReorderableListView(
         buildDefaultDragHandles: false,
@@ -1035,22 +1144,40 @@ Widget _hoverAction(
     RxBool? hoverableWhenfalse,
     EdgeInsetsGeometry padding = const EdgeInsets.all(4.0)}) {
   final hover = false.obs;
+  final modern = ModernThemeExtension.of(context);
   final deco = BoxDecoration(
-    color: Theme.of(context).colorScheme.background,
-    borderRadius: BorderRadius.circular(6),
+    color: isDesktop
+        ? modern.surfaceHover
+        : Theme.of(context).colorScheme.background,
+    borderRadius: BorderRadius.circular(isDesktop ? 8 : 6),
   );
   return Tooltip(
     message: toolTip,
     child: Obx(
       () => Container(
-          margin: EdgeInsets.symmetric(horizontal: 1),
+          margin: EdgeInsets.symmetric(horizontal: isDesktop ? 2 : 1),
           decoration:
               (hover.value || hoverableWhenfalse?.value == false) ? deco : null,
           child: InkWell(
+              borderRadius: BorderRadius.circular(isDesktop ? 8 : 6),
               onHover: (value) => hover.value = value,
               onTap: onTap,
               onTapDown: onTapDown,
-              child: Container(padding: padding, child: child))),
+              child: Container(
+                  width: isDesktop ? 30 : null,
+                  height: isDesktop ? 30 : null,
+                  alignment: isDesktop ? Alignment.center : null,
+                  padding: isDesktop ? EdgeInsets.zero : padding,
+                  child: IconTheme.merge(
+                    data: IconThemeData(
+                      color: isDesktop
+                          ? (hover.value
+                              ? modern.textPrimary
+                              : modern.textSecondary)
+                          : null,
+                    ),
+                    child: child,
+                  )))),
     ),
   );
 }

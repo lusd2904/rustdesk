@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
@@ -51,6 +52,7 @@ class _PeerCardState extends State<_PeerCard>
   final double _cardRadius = 16;
   final double _tileRadius = 5;
   final double _borderWidth = 2;
+  final RxBool _hovered = false.obs;
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +98,17 @@ class _PeerCardState extends State<_PeerCard>
 
   Widget _buildLandscape() {
     final peer = super.widget.peer;
+    if (isDesktop) {
+      return MouseRegion(
+        onEnter: (_) => _hovered.value = true,
+        onExit: (_) => _hovered.value = false,
+        child: gestureDetector(
+          child: Obx(() => peerCardUiType.value == PeerUiType.grid
+              ? _buildModernDesktopCard(context, peer)
+              : _buildModernDesktopTile(context, peer)),
+        ),
+      );
+    }
     var deco = Rx<BoxDecoration?>(
       BoxDecoration(
         border: Border.all(color: Colors.transparent, width: _borderWidth),
@@ -127,6 +140,358 @@ class _PeerCardState extends State<_PeerCard>
           child: Obx(() => peerCardUiType.value == PeerUiType.grid
               ? _buildPeerCard(context, peer, deco)
               : _buildPeerTile(context, peer, deco))),
+    );
+  }
+
+  Widget _buildModernDesktopCard(BuildContext context, Peer peer) {
+    hideUsernameOnCard ??=
+        bind.mainGetBuildinOption(key: kHideUsernameOnCard) == 'Y';
+    final modern = ModernThemeExtension.of(context);
+    final PeerTabModel peerTabModel = Provider.of(context);
+    final isSelected = peerTabModel.isPeerSelected(peer.id);
+    final title = peer.alias.isEmpty ? formatID(peer.id) : peer.alias;
+    final subName = hideUsernameOnCard == true
+        ? peer.hostname
+        : '${peer.username}${peer.username.isNotEmpty && peer.hostname.isNotEmpty ? '@' : ''}${peer.hostname}';
+    final colors = _frontN(peer.tags, 25)
+        .map((e) => gFFI.abModel.getCurrentAbTagColor(e))
+        .toList();
+    final showNote = _showNote(peer);
+
+    return Tooltip(
+      message: peer.tags.isNotEmpty
+          ? '${translate('Tags')}: ${peer.tags.join(', ')}'
+          : '',
+      child: Obx(() {
+        final active = _hovered.value || isSelected;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          decoration: BoxDecoration(
+            color: modern.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: active ? modern.accent : modern.border,
+              width: active ? 1.5 : 1,
+            ),
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: modern.accent
+                          .withOpacity(modern.isDark ? 0.22 : 0.14),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : (modern.isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: modern.cardShadow,
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(13),
+            child: Column(
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        color: modern.surfaceSubtle,
+                        child: Center(
+                          child: Container(
+                            width: 68,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: modern.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border:
+                                  Border.all(color: modern.border, width: 1),
+                            ),
+                            child: Center(
+                              child:
+                                  getPlatformImage(peer.platform, size: 36),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_shouldBuildPasswordIcon(peer))
+                        Positioned(
+                          top: 8,
+                          left: 10,
+                          child: Icon(Icons.key_rounded,
+                              size: 13, color: modern.textSecondary),
+                        ),
+                      if (colors.isNotEmpty)
+                        Positioned(
+                          top: 8,
+                          right: 10,
+                          child: CustomPaint(
+                            painter: TagPainter(radius: 4, colors: colors),
+                          ),
+                        ),
+                      if (_hovered.value && !peerTabModel.multiSelectionMode)
+                        Positioned(
+                          right: 10,
+                          bottom: 8,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(7),
+                            onTap: () => widget.connect(context, peer.id),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: modern.accent,
+                                borderRadius: BorderRadius.circular(7),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: modern.accent.withOpacity(0.28),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                translate('Connect'),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+                  color: modern.surface,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: modern.textPrimary,
+                              ),
+                            ),
+                          ),
+                          checkBoxOrActionMoreLandscape(peer, isTile: false),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          _modernOnlineDot(modern, peer.online),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              peer.alias.isNotEmpty
+                                  ? formatID(peer.id)
+                                  : (subName.isNotEmpty
+                                      ? subName
+                                      : translate(
+                                          peer.online ? 'Online' : 'Offline')),
+                              overflow: TextOverflow.ellipsis,
+                              style: ModernTypography.monoStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w400,
+                                color: modern.textSecondary,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                          ),
+                          if (showNote)
+                            Flexible(
+                              child: Tooltip(
+                                message: peer.note,
+                                waitDuration: const Duration(seconds: 1),
+                                child: Text(
+                                  peer.note,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: modern.textTertiary,
+                                  ),
+                                ).marginOnly(left: 6),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildModernDesktopTile(BuildContext context, Peer peer) {
+    hideUsernameOnCard ??=
+        bind.mainGetBuildinOption(key: kHideUsernameOnCard) == 'Y';
+    final modern = ModernThemeExtension.of(context);
+    final PeerTabModel peerTabModel = Provider.of(context);
+    final isSelected = peerTabModel.isPeerSelected(peer.id);
+    final title = peer.alias.isEmpty ? formatID(peer.id) : peer.alias;
+    final subName = hideUsernameOnCard == true
+        ? peer.hostname
+        : '${peer.username}${peer.username.isNotEmpty && peer.hostname.isNotEmpty ? '@' : ''}${peer.hostname}';
+    final showNote = _showNote(peer);
+    final colors = _frontN(peer.tags, 25)
+        .map((e) => gFFI.abModel.getCurrentAbTagColor(e))
+        .toList();
+
+    return Tooltip(
+      message: peer.tags.isNotEmpty
+          ? '${translate('Tags')}: ${peer.tags.join(', ')}'
+          : '',
+      child: Stack(
+        children: [
+          Obx(() {
+            final active = _hovered.value || isSelected;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: active ? modern.surfaceHover : modern.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: active ? modern.accent : modern.border,
+                  width: active ? 1.4 : 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: modern.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: modern.border, width: 1),
+                    ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        getPlatformImage(peer.platform, size: 22),
+                        if (_shouldBuildPasswordIcon(peer))
+                          Positioned(
+                            top: 2,
+                            left: 2,
+                            child: Icon(Icons.key_rounded,
+                                size: 8, color: modern.textSecondary),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            _modernOnlineDot(modern, peer.online),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                title,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: modern.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                subName.isNotEmpty
+                                    ? subName
+                                    : formatID(peer.id),
+                                overflow: TextOverflow.ellipsis,
+                                style: ModernTypography.monoStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w400,
+                                  color: modern.textSecondary,
+                                  letterSpacing: 0,
+                                ),
+                              ),
+                            ),
+                            if (showNote)
+                              Expanded(
+                                child: Text(
+                                  peer.note,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: modern.textTertiary,
+                                  ),
+                                ).marginOnly(
+                                  left: peerCardUiType.value == PeerUiType.list
+                                      ? 24
+                                      : 6,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  checkBoxOrActionMoreLandscape(peer, isTile: true),
+                ],
+              ),
+            );
+          }),
+          if (colors.isNotEmpty)
+            Positioned(
+              top: 4,
+              right: 10,
+              child: CustomPaint(
+                painter: TagPainter(radius: 3, colors: colors),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modernOnlineDot(ModernThemeExtension modern, bool online) {
+    return Tooltip(
+      message: translate(online ? 'Online' : 'Offline'),
+      waitDuration: const Duration(seconds: 1),
+      child: Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: online ? modern.online : Colors.transparent,
+          border: online
+              ? null
+              : Border.all(color: modern.textTertiary, width: 1.4),
+        ),
+      ),
     );
   }
 

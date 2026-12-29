@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +22,7 @@ import '../../common.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../../common/shared_state.dart';
+import '../theme/modern_theme.dart';
 import './popup_menu.dart';
 import './kb_layout_type_chooser.dart';
 import 'package:flutter_hbb/utils/scale.dart';
@@ -325,47 +327,56 @@ class ToolbarState {
 }
 
 class _ToolbarTheme {
-  static const Color blueColor = MyTheme.button;
-  static const Color hoverBlueColor = MyTheme.accent;
+  static const Color blueColor = ModernColors.lightAccent;
+  static const Color hoverBlueColor = ModernColors.lightAccentHover;
   static Color inactiveColor = Colors.grey[800]!;
   static Color hoverInactiveColor = Colors.grey[850]!;
 
-  static const Color redColor = Colors.redAccent;
-  static const Color hoverRedColor = Colors.red;
+  static const Color redColor = ModernColors.lightDanger;
+  static const Color hoverRedColor = ModernColors.lightDangerHover;
   // kMinInteractiveDimension
   static const double height = 20.0;
   static const double dividerHeight = 12.0;
 
-  static const double buttonSize = 32;
+  static const double buttonSize = 34;
   static const double buttonHMargin = 2;
-  static const double buttonVMargin = 6;
-  static const double iconRadius = 8;
-  static const double elevation = 3;
+  static const double buttonVMargin = 4;
+  static const double iconRadius = 17;
 
-  static double dividerSpaceToAction = isWindows ? 8 : 14;
+  static double dividerSpaceToAction = isWindows ? 8 : 12;
 
-  static double menuBorderRadius = isWindows ? 5.0 : 7.0;
-  static EdgeInsets menuPadding = isWindows
-      ? EdgeInsets.fromLTRB(4, 12, 4, 12)
-      : EdgeInsets.fromLTRB(6, 14, 6, 14);
-  static const double menuButtonBorderRadius = 3.0;
+  static double menuBorderRadius = 14.0;
+  static EdgeInsets menuPadding = const EdgeInsets.symmetric(
+    horizontal: 8,
+    vertical: 10,
+  );
+  static const double menuButtonBorderRadius = 8.0;
 
   static Color borderColor(BuildContext context) =>
-      MyTheme.color(context).border3 ?? MyTheme.border;
+      ModernThemeExtension.of(context).toolbarBorder;
 
   static Color? dividerColor(BuildContext context) =>
-      MyTheme.color(context).divider;
+      ModernThemeExtension.of(context).border;
 
-  static MenuStyle defaultMenuStyle(BuildContext context) => MenuStyle(
-        side: MaterialStateProperty.all(BorderSide(
-          width: 1,
-          color: borderColor(context),
-        )),
-        shape: MaterialStatePropertyAll(RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.circular(_ToolbarTheme.menuBorderRadius))),
-        padding: MaterialStateProperty.all(_ToolbarTheme.menuPadding),
-      );
+  static MenuStyle defaultMenuStyle(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
+    return MenuStyle(
+      backgroundColor:
+          MaterialStatePropertyAll(modern.surface.withOpacity(0.96)),
+      elevation: const MaterialStatePropertyAll(12),
+      shadowColor: MaterialStatePropertyAll(
+          Colors.black.withOpacity(modern.isDark ? 0.45 : 0.14)),
+      side: MaterialStateProperty.all(BorderSide(
+        width: 1,
+        color: modern.borderStrong,
+      )),
+      shape: MaterialStatePropertyAll(RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.circular(_ToolbarTheme.menuBorderRadius))),
+      padding: MaterialStateProperty.all(_ToolbarTheme.menuPadding),
+    );
+  }
+
   static final defaultMenuButtonStyle = ButtonStyle(
     backgroundColor: MaterialStatePropertyAll(Colors.transparent),
     padding: MaterialStatePropertyAll(EdgeInsets.zero),
@@ -374,10 +385,12 @@ class _ToolbarTheme {
 
   static Widget borderWrapper(
       BuildContext context, Widget child, BorderRadius borderRadius) {
+    final modern = ModernThemeExtension.of(context);
     return Container(
       decoration: BoxDecoration(
+        color: modern.toolbarGlass,
         border: Border.all(
-          color: borderColor(context),
+          color: modern.toolbarBorder,
           width: 1,
         ),
         borderRadius: borderRadius,
@@ -764,36 +777,51 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
 
   Widget _buildDraggableCollapse(
       BuildContext context, _ToolbarEdge edge, bool isHorizontal) {
+    final modern = ModernThemeExtension.of(context);
     return Obx(() {
       if (collapse.isFalse && _dragging.isFalse) {
         triggerAutoHide();
       }
-      final borderRadius = _collapseHandleBorderRadius(edge);
+      final borderRadius = BorderRadius.circular(12);
       return Offstage(
         offstage: _dragging.isTrue,
-        child: Material(
-          elevation: _ToolbarTheme.elevation,
-          shadowColor: MyTheme.color(context).shadow,
-          borderRadius: borderRadius,
-          child: _DraggableShowHide(
-            id: widget.id,
-            ffi: widget.ffi,
-            sessionId: widget.ffi.sessionId,
-            dragging: _dragging,
-            fraction: _fraction,
-            edge: _edge,
-            previewEdge: _previewEdge,
-            previewFraction: _previewFraction,
-            toolbarSize: _toolbarSize,
-            markDragEpoch: _markToolbarDragEpoch,
-            syncDockingOptionsAfterDragIfNeeded:
-                _syncDockingOptionsAfterDragIfNeeded,
-            isHorizontal: isHorizontal,
-            multiEdgeEnabled: _multiEdgeEnabled.value,
-            toolbarState: widget.state,
-            setFullscreen: _setFullscreen,
-            setMinimize: _minimize,
+        child: Container(
+          margin: const EdgeInsets.only(top: 4, bottom: 2),
+          decoration: BoxDecoration(
             borderRadius: borderRadius,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(modern.isDark ? 0.35 : 0.10),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: borderRadius,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: _DraggableShowHide(
+                id: widget.id,
+                ffi: widget.ffi,
+                sessionId: widget.ffi.sessionId,
+                dragging: _dragging,
+                fraction: _fraction,
+                edge: _edge,
+                previewEdge: _previewEdge,
+                previewFraction: _previewFraction,
+                toolbarSize: _toolbarSize,
+                markDragEpoch: _markToolbarDragEpoch,
+                syncDockingOptionsAfterDragIfNeeded:
+                    _syncDockingOptionsAfterDragIfNeeded,
+                isHorizontal: isHorizontal,
+                multiEdgeEnabled: _multiEdgeEnabled.value,
+                toolbarState: widget.state,
+                setFullscreen: _setFullscreen,
+                setMinimize: _minimize,
+                borderRadius: borderRadius,
+              ),
+            ),
           ),
         ),
       );
@@ -802,6 +830,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
 
   Widget _buildToolbar(
       BuildContext context, _ToolbarEdge edge, bool isHorizontal) {
+    final modern = ModernThemeExtension.of(context);
     final List<Widget> toolbarItems = [];
     toolbarItems.add(_PinMenu(state: widget.state));
     toolbarItems.add(Obx(() {
@@ -856,41 +885,74 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
     }
     if (!isWeb) toolbarItems.add(_RecordMenu());
+    // Visual separator before the coral-red disconnect button.
+    toolbarItems.add(isHorizontal
+        ? Container(
+            width: 1,
+            height: 22,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            color: modern.toolbarBorder,
+          )
+        : Container(
+            height: 1,
+            width: 22,
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            color: modern.toolbarBorder,
+          ));
     toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
-    final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
+    final toolbarBorderRadius = BorderRadius.circular(999);
     // innerAxis: how the toolbar icons themselves flow.
     // outerAxis: how the toolbar block and the handle stack against each other
     // (perpendicular to the dock edge, so the handle hangs off the interior face).
     final innerAxis = isHorizontal ? Axis.horizontal : Axis.vertical;
     final outerAxis = isHorizontal ? Axis.vertical : Axis.horizontal;
     final spacer = isHorizontal
-        ? SizedBox(width: _ToolbarTheme.buttonHMargin * 2)
-        : SizedBox(height: _ToolbarTheme.buttonHMargin * 2);
-    final toolbarMaterial = Material(
-      elevation: _ToolbarTheme.elevation,
-      shadowColor: MyTheme.color(context).shadow,
-      borderRadius: toolbarBorderRadius,
-      color: Theme.of(context)
-          .menuBarTheme
-          .style
-          ?.backgroundColor
-          ?.resolve(MaterialState.values.toSet()),
-      child: SingleChildScrollView(
-        scrollDirection: innerAxis,
-        child: Theme(
-          data: themeData(),
-          child: _ToolbarTheme.borderWrapper(
-              context,
-              Flex(
-                direction: innerAxis,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  spacer,
-                  ...toolbarItems,
-                  spacer,
-                ],
+        ? const SizedBox(width: 8)
+        : const SizedBox(height: 8);
+    final edgePadding = edge == _ToolbarEdge.top
+        ? const EdgeInsets.only(top: 8)
+        : edge == _ToolbarEdge.bottom
+            ? const EdgeInsets.only(bottom: 8)
+            : edge == _ToolbarEdge.left
+                ? const EdgeInsets.only(left: 8)
+                : const EdgeInsets.only(right: 8);
+    final toolbarMaterial = Padding(
+      padding: edgePadding,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: toolbarBorderRadius,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(modern.isDark ? 0.42 : 0.14),
+              blurRadius: 20,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: toolbarBorderRadius,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: SingleChildScrollView(
+              scrollDirection: innerAxis,
+              child: Theme(
+                data: themeData(),
+                child: _ToolbarTheme.borderWrapper(
+                  context,
+                  Flex(
+                    direction: innerAxis,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      spacer,
+                      ...toolbarItems,
+                      spacer,
+                    ],
+                  ),
+                  toolbarBorderRadius,
+                ),
               ),
-              toolbarBorderRadius),
+            ),
+          ),
         ),
       ),
     );
@@ -925,14 +987,13 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         space: _ToolbarTheme.dividerSpaceToAction,
         color: _ToolbarTheme.dividerColor(context),
       ),
-      menuBarTheme: MenuBarThemeData(
+      menuBarTheme: const MenuBarThemeData(
           style: MenuStyle(
         padding: MaterialStatePropertyAll(EdgeInsets.zero),
         elevation: MaterialStatePropertyAll(0),
-        shape: MaterialStatePropertyAll(BeveledRectangleBorder()),
-      ).copyWith(
-              backgroundColor:
-                  Theme.of(context).menuBarTheme.style?.backgroundColor)),
+        backgroundColor: MaterialStatePropertyAll(Colors.transparent),
+        shape: MaterialStatePropertyAll(RoundedRectangleBorder()),
+      )),
     );
   }
 }
@@ -948,6 +1009,7 @@ class _PinMenu extends StatelessWidget {
         assetName: state.pin ? "assets/pinned.svg" : "assets/unpinned.svg",
         tooltip: state.pin ? 'Unpin Toolbar' : 'Pin Toolbar',
         onPressed: state.switchPin,
+        active: state.pin,
         color:
             state.pin ? _ToolbarTheme.blueColor : _ToolbarTheme.inactiveColor,
         hoverColor: state.pin
@@ -968,6 +1030,7 @@ class _MobileActionMenu extends StatelessWidget {
     return Obx(() => _IconMenuButton(
           assetName: 'assets/actions_mobile.svg',
           tooltip: 'Mobile Actions',
+          active: ffi.dialogManager.mobileActionsOverlayVisible.isTrue,
           onPressed: () => ffi.dialogManager.setMobileActionsOverlayVisible(
               !ffi.dialogManager.mobileActionsOverlayVisible.value),
           color: ffi.dialogManager.mobileActionsOverlayVisible.isTrue
@@ -1022,6 +1085,7 @@ class _MainMonitorSwitchButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cycle = _MonitorCycle(id, ffi);
+    final modern = ModernThemeExtension.of(context);
     return Obx(() {
       if (cycle.total < 2) return const Offstage();
       final label = cycle.label;
@@ -1040,15 +1104,15 @@ class _MainMonitorSwitchButton extends StatelessWidget {
               SvgPicture.asset(
                 'assets/display_switcher.svg',
                 colorFilter:
-                    const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+                    ColorFilter.mode(modern.textPrimary, BlendMode.srcIn),
                 width: _ToolbarTheme.buttonSize,
                 height: _ToolbarTheme.buttonSize,
               ),
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.black,
+                style: TextStyle(
+                  color: modern.surface,
                   fontSize: 11,
                   height: 1,
                   fontWeight: FontWeight.bold,
@@ -1095,9 +1159,10 @@ class _MonitorMenu extends StatelessWidget {
   }
 
   Widget buildMonitorMenu(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
     final width = SimpleWrapper<double>(0);
     final monitorsIcon =
-        globalMonitorsWidget(width, Colors.white, Colors.black38);
+        globalMonitorsWidget(width, modern.textPrimary, modern.textSecondary);
     return _IconSubmenuButton(
         tooltip: 'Select Monitor',
         icon: monitorsIcon,
@@ -1141,30 +1206,36 @@ class _MonitorMenu extends StatelessWidget {
         child: Text(translate('Show displays as individual windows')));
   }
 
-  buildOneMonitorButton(i, curDisplay) => Text(
-        '${i + 1}',
-        style: TextStyle(
-          color: i == curDisplay
-              ? _ToolbarTheme.blueColor
-              : _ToolbarTheme.inactiveColor,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-        ),
-      );
+  buildOneMonitorButton(BuildContext context, int i, int curDisplay) {
+    final modern = ModernThemeExtension.of(context);
+    return Text(
+      '${i + 1}',
+      style: TextStyle(
+        color: i == curDisplay ? Colors.white : modern.textPrimary,
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
 
   List<Widget> buildMonitorList(BuildContext context, bool isMulti) {
     final List<Widget> monitorList = [];
     final pi = ffi.ffiModel.pi;
+    final modern = ModernThemeExtension.of(context);
 
     buildMonitorButton(int i) => Obx(() {
           RxInt display = CurrentDisplayState.find(id);
 
           final isAllMonitors = i == kAllDisplayValue;
+          final isActive = i == display.value;
           final width = SimpleWrapper<double>(0);
           Widget? monitorsIcon;
           if (isAllMonitors) {
             monitorsIcon = globalMonitorsWidget(
-                width, Colors.white, _ToolbarTheme.blueColor);
+              width,
+              isActive ? Colors.white : modern.textPrimary,
+              isActive ? Colors.white70 : modern.textSecondary,
+            );
           }
           return _IconMenuButton(
             tooltip: isMulti
@@ -1175,10 +1246,11 @@ class _MonitorMenu extends StatelessWidget {
             hMargin: isMulti ? null : 6,
             vMargin: isMulti ? null : 12,
             topLevel: false,
-            color: i == display.value
+            active: isActive,
+            color: isActive
                 ? _ToolbarTheme.blueColor
                 : _ToolbarTheme.inactiveColor,
-            hoverColor: i == display.value
+            hoverColor: isActive
                 ? _ToolbarTheme.hoverBlueColor
                 : _ToolbarTheme.hoverInactiveColor,
             width: isAllMonitors ? width.value : null,
@@ -1193,10 +1265,12 @@ class _MonitorMenu extends StatelessWidget {
                       children: [
                         SvgPicture.asset(
                           "assets/screen.svg",
-                          colorFilter:
-                              ColorFilter.mode(Colors.white, BlendMode.srcIn),
+                          colorFilter: ColorFilter.mode(
+                              isActive ? Colors.white : modern.textPrimary,
+                              BlendMode.srcIn),
                         ),
-                        Obx(() => buildOneMonitorButton(i, display.value)),
+                        Obx(() =>
+                            buildOneMonitorButton(context, i, display.value)),
                       ],
                     ),
                   ),
@@ -3039,6 +3113,7 @@ class _IconMenuButton extends StatefulWidget {
   final double? vMargin;
   final bool topLevel;
   final double? width;
+  final bool active;
   const _IconMenuButton({
     Key? key,
     this.assetName,
@@ -3051,6 +3126,7 @@ class _IconMenuButton extends StatefulWidget {
     this.vMargin,
     this.topLevel = true,
     this.width,
+    this.active = false,
   }) : super(key: key);
 
   @override
@@ -3060,16 +3136,39 @@ class _IconMenuButton extends StatefulWidget {
 class _IconMenuButtonState extends State<_IconMenuButton> {
   bool hover = false;
 
+  bool get _isSolidAccent =>
+      widget.color == _ToolbarTheme.redColor ||
+      widget.color == _ToolbarTheme.hoverRedColor;
+
   @override
   Widget build(BuildContext context) {
     assert(widget.assetName != null || widget.icon != null);
-    final icon = widget.icon ??
-        SvgPicture.asset(
-          widget.assetName!,
-          colorFilter: ColorFilter.mode(Colors.white, BlendMode.srcIn),
-          width: _ToolbarTheme.buttonSize,
-          height: _ToolbarTheme.buttonSize,
-        );
+    final modern = ModernThemeExtension.of(context);
+    final Color bgColor;
+    final Color fgColor;
+    if (_isSolidAccent) {
+      bgColor = hover ? widget.hoverColor : widget.color;
+      fgColor = Colors.white;
+    } else if (widget.active) {
+      bgColor = hover ? modern.accentHover : modern.accent;
+      fgColor = Colors.white;
+    } else {
+      bgColor = hover ? modern.surfaceHover : Colors.transparent;
+      fgColor = hover ? modern.accent : modern.textPrimary;
+    }
+    final icon = widget.icon != null
+        ? IconTheme.merge(
+            data: IconThemeData(color: fgColor),
+            child: widget.icon!,
+          )
+        : Center(
+            child: SvgPicture.asset(
+              widget.assetName!,
+              colorFilter: ColorFilter.mode(fgColor, BlendMode.srcIn),
+              width: 24,
+              height: 24,
+            ),
+          );
     var button = SizedBox(
       width: widget.width ?? _ToolbarTheme.buttonSize,
       height: _ToolbarTheme.buttonSize,
@@ -3086,11 +3185,12 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
             message: translate(widget.tooltip),
             child: Material(
                 type: MaterialType.transparency,
-                child: Ink(
+                child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
                     decoration: BoxDecoration(
                       borderRadius:
                           BorderRadius.circular(_ToolbarTheme.iconRadius),
-                      color: hover ? widget.hoverColor : widget.color,
+                      color: bgColor,
                     ),
                     child: icon)),
           )),
@@ -3148,13 +3248,23 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
   @override
   Widget build(BuildContext context) {
     assert(widget.svg != null || widget.icon != null);
-    final icon = widget.icon ??
-        SvgPicture.asset(
-          widget.svg!,
-          colorFilter: ColorFilter.mode(Colors.white, BlendMode.srcIn),
-          width: _ToolbarTheme.buttonSize,
-          height: _ToolbarTheme.buttonSize,
-        );
+    final modern = ModernThemeExtension.of(context);
+    final isSolid = hover;
+    final bgColor = isSolid ? modern.accent : Colors.transparent;
+    final fgColor = isSolid ? Colors.white : modern.textPrimary;
+    final icon = widget.icon != null
+        ? IconTheme.merge(
+            data: IconThemeData(color: fgColor),
+            child: widget.icon!,
+          )
+        : Center(
+            child: SvgPicture.asset(
+              widget.svg!,
+              colorFilter: ColorFilter.mode(fgColor, BlendMode.srcIn),
+              width: 24,
+              height: 24,
+            ),
+          );
     final button = SizedBox(
         width: widget.width ?? _ToolbarTheme.buttonSize,
         height: _ToolbarTheme.buttonSize,
@@ -3169,11 +3279,12 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
                 message: translate(widget.tooltip),
                 child: Material(
                     type: MaterialType.transparency,
-                    child: Ink(
+                    child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 120),
                         decoration: BoxDecoration(
                           borderRadius:
                               BorderRadius.circular(_ToolbarTheme.iconRadius),
-                          color: hover ? widget.hoverColor : widget.color,
+                          color: bgColor,
                         ),
                         child: icon))),
             menuChildren: widget
@@ -3658,24 +3769,21 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
           })
       ],
     );
+    final modern = ModernThemeExtension.of(context);
     return TextButtonTheme(
       data: TextButtonThemeData(style: buttonStyle),
       child: Container(
         decoration: BoxDecoration(
-          color: Theme.of(context)
-              .menuBarTheme
-              .style
-              ?.backgroundColor
-              ?.resolve(MaterialState.values.toSet()),
+          color: modern.toolbarGlass,
           border: Border.all(
-            color: _ToolbarTheme.borderColor(context),
+            color: modern.toolbarBorder,
             width: 1,
           ),
           borderRadius: widget.borderRadius,
         ),
         child: SizedBox(
-          height: widget.isHorizontal ? 20 : null,
-          width: widget.isHorizontal ? null : 20,
+          height: widget.isHorizontal ? 22 : null,
+          width: widget.isHorizontal ? null : 22,
           child: child,
         ),
       ),

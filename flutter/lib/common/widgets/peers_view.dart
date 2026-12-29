@@ -5,6 +5,7 @@ import 'package:dynamic_layouts/dynamic_layouts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/models/ab_model.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -95,7 +96,7 @@ class _PeersViewState extends State<_PeersView>
     LoadEvent.lan: 'empty_lan_tip',
     LoadEvent.addressBook: 'empty_address_book_tip',
   });
-  final space = (isDesktop || isWebDesktop) ? 12.0 : 8.0;
+  final space = isDesktop ? 14.0 : (isWebDesktop ? 12.0 : 8.0);
   final _curPeers = <String>{};
   var _lastChangeTime = DateTime.now();
   var _lastQueryPeers = <String>{};
@@ -187,13 +188,18 @@ class _PeersViewState extends State<_PeersView>
       child: Consumer<Peers>(builder: (context, peers, child) {
         if (peers.peers.isEmpty) {
           gFFI.peerTabModel.setCurrentTabCachedPeers([]);
+          final modern = ModernThemeExtension.of(context);
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  Icons.sentiment_very_dissatisfied_rounded,
-                  color: Theme.of(context).tabBarTheme.labelColor,
+                  isDesktop
+                      ? Icons.devices_other_rounded
+                      : Icons.sentiment_very_dissatisfied_rounded,
+                  color: isDesktop
+                      ? modern.textTertiary
+                      : Theme.of(context).tabBarTheme.labelColor,
                   size: 40,
                 ).paddingOnly(bottom: 10),
                 Text(
@@ -202,7 +208,9 @@ class _PeersViewState extends State<_PeersView>
                   ),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Theme.of(context).tabBarTheme.labelColor,
+                    color: isDesktop
+                        ? modern.textSecondary
+                        : Theme.of(context).tabBarTheme.labelColor,
                   ),
                 ),
               ],
@@ -251,12 +259,17 @@ class _PeersViewState extends State<_PeersView>
               // and the peers change event will trigger _buildPeersView().
               return !isPortrait
                   ? Obx(() => peerCardUiType.value == PeerUiType.list
-                      ? Container(height: 45, child: visibilityChild)
+                      ? Container(
+                          height: isDesktop ? 50 : 45, child: visibilityChild)
                       : peerCardUiType.value == PeerUiType.grid
                           ? SizedBox(
-                              width: 220, height: 140, child: visibilityChild)
+                              width: isDesktop ? 244 : 220,
+                              height: isDesktop ? 158 : 140,
+                              child: visibilityChild)
                           : SizedBox(
-                              width: 220, height: 42, child: visibilityChild))
+                              width: isDesktop ? 244 : 220,
+                              height: isDesktop ? 54 : 42,
+                              child: visibilityChild))
                   : Container(child: visibilityChild);
             }
 

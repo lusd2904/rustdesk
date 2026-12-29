@@ -13,6 +13,7 @@ import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/page_body.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_keyboard_shortcuts_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/mobile/widgets/dialog.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -28,18 +29,18 @@ import 'package:url_launcher/url_launcher_string.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/login.dart';
 
-const double _kTabWidth = 200;
-const double _kTabHeight = 42;
-const double _kCardFixedWidth = 540;
-const double _kCardLeftMargin = 15;
-const double _kContentHMargin = 15;
-const double _kContentHSubMargin = _kContentHMargin + 33;
+const double _kTabWidth = 224;
+const double _kTabHeight = 38;
+const double _kCardFixedWidth = 640;
+const double _kCardLeftMargin = 28;
+const double _kContentHMargin = 18;
+const double _kContentHSubMargin = _kContentHMargin + 30;
 const double _kCheckBoxLeftMargin = 10;
 const double _kRadioLeftMargin = 10;
-const double _kListViewBottomMargin = 15;
-const double _kTitleFontSize = 20;
-const double _kContentFontSize = 15;
-const Color _accentColor = MyTheme.accent;
+const double _kListViewBottomMargin = 24;
+const double _kTitleFontSize = 15;
+const double _kContentFontSize = 14;
+const Color _accentColor = ModernColors.lightAccent;
 const String _kSettingPageControllerTag = 'settingPageController';
 const String _kSettingPageTabKeyTag = 'settingPageTabKey';
 
@@ -126,6 +127,8 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
 
   final RxBool _block = false.obs;
   final RxBool _canBeBlocked = false.obs;
+  final RxString _navQuery = ''.obs;
+  final TextEditingController _navSearchController = TextEditingController();
   Timer? _videoConnTimer;
 
   _DesktopSettingPageState(SettingsTabKey initialTabkey) {
@@ -180,6 +183,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
     Get.delete<Rx<SettingsTabKey>>(tag: _kSettingPageTabKeyTag);
     // Get.delete does not dispose a plain ChangeNotifier.
     controller.dispose();
+    _navSearchController.dispose();
     super.dispose();
   }
 
@@ -276,23 +280,26 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final modern = ModernThemeExtension.of(context);
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
+      backgroundColor: modern.sidebarBg,
       body: _buildBlock(
         children: <Widget>[
-          SizedBox(
+          Container(
             width: _kTabWidth,
+            color: modern.sidebarBg,
             child: Column(
               children: [
                 _header(context),
+                _searchBox(context),
                 Flexible(child: _listView(tabs: _settingTabs())),
               ],
             ),
           ),
-          const VerticalDivider(width: 1),
+          VerticalDivider(width: 1, thickness: 1, color: modern.border),
           Expanded(
             child: Container(
-              color: Theme.of(context).scaffoldBackgroundColor,
+              color: modern.canvasBg,
               child: PageView(
                 controller: controller,
                 physics: NeverScrollableScrollPhysics(),
@@ -306,88 +313,161 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   }
 
   Widget _header(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
     final settingsText = Text(
       translate('Settings'),
       textAlign: TextAlign.left,
-      style: const TextStyle(
-        color: _accentColor,
-        fontSize: _kTitleFontSize,
-        fontWeight: FontWeight.w400,
+      style: TextStyle(
+        color: modern.textPrimary,
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.2,
       ),
     );
-    return Row(
-      children: [
-        if (isWeb)
-          IconButton(
-            onPressed: () {
-              if (Navigator.canPop(context)) {
-                Navigator.pop(context);
-              }
-            },
-            icon: Icon(Icons.arrow_back),
-          ).marginOnly(left: 5),
-        if (isWeb)
-          SizedBox(
-            height: 62,
-            child: Align(
-              alignment: Alignment.center,
-              child: settingsText,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(isWeb ? 8 : 18, 18, 18, 10),
+      child: Row(
+        children: [
+          if (isWeb)
+            IconButton(
+              onPressed: () {
+                if (Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                }
+              },
+              icon: const Icon(Icons.arrow_back),
             ),
-          ).marginOnly(left: 20),
-        if (!isWeb)
-          SizedBox(
-            height: 62,
-            child: settingsText,
-          ).marginOnly(left: 20, top: 10),
-        const Spacer(),
-      ],
+          settingsText,
+          const Spacer(),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchBox(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      child: SizedBox(
+        height: 34,
+        child: TextField(
+          controller: _navSearchController,
+          onChanged: (v) => _navQuery.value = v.trim().toLowerCase(),
+          style: TextStyle(fontSize: 13, color: modern.textPrimary),
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: modern.isDark ? modern.surfaceSubtle : modern.surface,
+            hintText: translate('Search'),
+            hintStyle: TextStyle(fontSize: 12.5, color: modern.textTertiary),
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 16,
+              color: modern.textTertiary,
+            ),
+            prefixIconConstraints:
+                const BoxConstraints(minWidth: 32, minHeight: 32),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(9),
+              borderSide: BorderSide(color: modern.border, width: 1),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(9),
+              borderSide: BorderSide(color: modern.border, width: 1),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(9),
+              borderSide: BorderSide(color: modern.accent, width: 1.2),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
   Widget _listView({required List<_TabInfo> tabs}) {
     final scrollController = ScrollController();
-    return ListView(
-      controller: scrollController,
-      children: tabs.map((tab) => _listItem(tab: tab)).toList(),
-    );
+    return Obx(() {
+      final q = _navQuery.value;
+      final filtered = q.isEmpty
+          ? tabs
+          : tabs
+              .where((t) =>
+                  translate(t.label).toLowerCase().contains(q) ||
+                  t.label.toLowerCase().contains(q))
+              .toList();
+      return ListView(
+        controller: scrollController,
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        children: filtered.map((tab) => _listItem(tab: tab)).toList(),
+      );
+    });
   }
 
   Widget _listItem({required _TabInfo tab}) {
+    final hover = false.obs;
     return Obx(() {
-      bool selected = tab.key == selectedTab.value;
-      return SizedBox(
-        width: _kTabWidth,
-        height: _kTabHeight,
-        child: InkWell(
-          onTap: () {
-            if (selectedTab.value != tab.key) {
-              int index = DesktopSettingPage.tabKeys.indexOf(tab.key);
-              if (index == -1) {
-                return;
+      final modern = ModernThemeExtension.of(context);
+      final selected = tab.key == selectedTab.value;
+      final fgColor = selected
+          ? (modern.isDark ? modern.accentHover : modern.accent)
+          : (hover.value ? modern.textPrimary : modern.textSecondary);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(9),
+            hoverColor: Colors.transparent,
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            onHover: (v) => hover.value = v,
+            onTap: () {
+              if (selectedTab.value != tab.key) {
+                int index = DesktopSettingPage.tabKeys.indexOf(tab.key);
+                if (index == -1) {
+                  return;
+                }
+                controller.jumpToPage(index);
               }
-              controller.jumpToPage(index);
-            }
-            selectedTab.value = tab.key;
-          },
-          child: Row(children: [
-            Container(
-              width: 4,
-              height: _kTabHeight * 0.7,
-              color: selected ? _accentColor : null,
+              selectedTab.value = tab.key;
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              height: _kTabHeight,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: selected
+                    ? modern.accentSoft
+                    : (hover.value ? modern.surfaceHover : Colors.transparent),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    selected ? tab.selected : tab.unselected,
+                    color: fgColor,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      translate(tab.label),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fgColor,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        fontSize: _kContentFontSize,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            Icon(
-              selected ? tab.selected : tab.unselected,
-              color: selected ? _accentColor : null,
-              size: 20,
-            ).marginOnly(left: 13, right: 10),
-            Text(
-              translate(tab.label),
-              style: TextStyle(
-                  color: selected ? _accentColor : null,
-                  fontWeight: FontWeight.w400,
-                  fontSize: _kContentFontSize),
-            ),
-          ]),
+          ),
         ),
       );
     });
@@ -1926,8 +2006,60 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
     final outgoingOnly = bind.isOutgoingOnly();
 
     final divider = const Divider(height: 1, indent: 16, endIndent: 16);
+    final statusBadge = Obx(() {
+      final modern = ModernThemeExtension.of(context);
+      final status = stateGlobal.svcStatus.value;
+      final isReady = status == SvcStatus.ready;
+      final isWarn = status == SvcStatus.connecting;
+      final dotColor = isReady
+          ? modern.online
+          : (isWarn ? modern.warn : modern.textTertiary);
+      final bgColor = isReady
+          ? modern.onlineBg
+          : (isWarn ? modern.warnBg : modern.surfaceSubtle);
+      final textColor = isReady
+          ? modern.onlineText
+          : (isWarn ? modern.warnText : modern.textSecondary);
+      final label = isReady
+          ? translate('Ready')
+          : (isWarn
+              ? translate('connecting_status')
+              : translate('not_ready_status'));
+      return Container(
+        margin: const EdgeInsets.only(right: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: dotColor.withOpacity(0.28), width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: dotColor,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: textColor,
+              ),
+            ),
+          ],
+        ),
+      );
+    });
     return _Card(
       title: 'Network',
+      title_suffix: [statusBadge],
       children: [
         Container(
           child: Column(
@@ -2721,35 +2853,70 @@ Widget _Card(
     {required String title,
     required List<Widget> children,
     List<Widget>? title_suffix}) {
-  return Row(
-    children: [
-      Flexible(
-        child: SizedBox(
-          width: _kCardFixedWidth,
-          child: Card(
-            child: Column(
-              children: [
-                Row(
+  return Builder(
+    builder: (context) {
+      final modern = ModernThemeExtension.of(context);
+      return Row(
+        children: [
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _kCardFixedWidth),
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(
+                    _kCardLeftMargin, 16, _kCardLeftMargin, 0),
+                decoration: BoxDecoration(
+                  color: modern.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: modern.border, width: 1),
+                  boxShadow: modern.isDark
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: modern.cardShadow,
+                            blurRadius: 10,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                        child: Text(
-                      translate(title),
-                      textAlign: TextAlign.start,
-                      style: const TextStyle(
-                        fontSize: _kTitleFontSize,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          _kContentHMargin, 13, 4, 11),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              translate(title),
+                              textAlign: TextAlign.start,
+                              style: TextStyle(
+                                fontSize: _kTitleFontSize,
+                                fontWeight: FontWeight.w600,
+                                color: modern.textPrimary,
+                              ),
+                            ),
+                          ),
+                          ...?title_suffix
+                        ],
                       ),
-                    )),
-                    ...?title_suffix
+                    ),
+                    Divider(height: 1, thickness: 1, color: modern.border),
+                    const SizedBox(height: 8),
+                    ...children.map((e) => e.marginOnly(
+                          top: 4,
+                          bottom: 2,
+                          right: _kContentHMargin,
+                        )),
+                    const SizedBox(height: 12),
                   ],
-                ).marginOnly(left: _kContentHMargin, top: 10, bottom: 10),
-                ...children
-                    .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
-              ],
-            ).marginOnly(bottom: 10),
-          ).marginOnly(left: _kCardLeftMargin, top: 15),
-        ),
-      ),
-    ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
   );
 }
 
@@ -3046,12 +3213,21 @@ class _WaylandCardState extends State<WaylandCard> {
 // ignore: non_constant_identifier_names
 Widget _Button(String label, Function() onPressed,
     {bool enabled = true, String? tip, ButtonStyle? style}) {
+  final defaultStyle = ElevatedButton.styleFrom(
+    elevation: 0,
+    shadowColor: Colors.transparent,
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+    ),
+  );
   var button = ElevatedButton(
     onPressed: enabled ? onPressed : null,
     child: Text(
       translate(label),
-    ).marginSymmetric(horizontal: 15),
-    style: style,
+      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+    ),
+    style: style ?? defaultStyle,
   );
   StatefulWidget child;
   if (tip == null) {
@@ -3070,9 +3246,18 @@ Widget _SubButton(String label, Function() onPressed, [bool enabled = true]) {
     children: [
       ElevatedButton(
         onPressed: enabled ? onPressed : null,
+        style: ElevatedButton.styleFrom(
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
         child: Text(
           translate(label),
-        ).marginSymmetric(horizontal: 15),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
       ),
     ],
   ).marginOnly(left: _kContentHSubMargin);
@@ -3102,40 +3287,86 @@ Widget _lock(
 ) {
   return Offstage(
       offstage: !locked,
-      child: Row(
-        children: [
-          Flexible(
-            child: SizedBox(
-              width: _kCardFixedWidth,
-              child: Card(
-                child: ElevatedButton(
-                  child: SizedBox(
-                      height: 25,
-                      child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.security_sharp,
-                              size: 20,
+      child: Builder(
+        builder: (context) {
+          final modern = ModernThemeExtension.of(context);
+          return Row(
+            children: [
+              Flexible(
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(maxWidth: _kCardFixedWidth),
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(
+                        _kCardLeftMargin, 16, _kCardLeftMargin, 0),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: modern.accentSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: modern.accent.withOpacity(0.28),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 18,
+                          color: modern.accent,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            translate(label),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: modern.textPrimary,
                             ),
-                            Text(translate(label)).marginOnly(left: 5),
-                          ]).marginSymmetric(vertical: 2)),
-                  onPressed: () async {
-                    final unlockPin = bind.mainGetUnlockPin();
-                    if (unlockPin.isEmpty || isUnlockPinDisabled()) {
-                      bool checked = await callMainCheckSuperUserPermission();
-                      if (checked) {
-                        onUnlock();
-                      }
-                    } else {
-                      checkUnlockPinDialog(unlockPin, onUnlock);
-                    }
-                  },
-                ).marginSymmetric(horizontal: 2, vertical: 4),
-              ).marginOnly(left: _kCardLeftMargin),
-            ).marginOnly(top: 10),
-          ),
-        ],
+                          ),
+                        ),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            backgroundColor: modern.accent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: Text(
+                            translate('Unlock'),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onPressed: () async {
+                            final unlockPin = bind.mainGetUnlockPin();
+                            if (unlockPin.isEmpty || isUnlockPinDisabled()) {
+                              bool checked =
+                                  await callMainCheckSuperUserPermission();
+                              if (checked) {
+                                onUnlock();
+                              }
+                            } else {
+                              checkUnlockPinDialog(unlockPin, onUnlock);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ));
 }
 

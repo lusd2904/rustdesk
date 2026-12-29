@@ -10,6 +10,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
 import 'package:flutter_hbb/desktop/pages/view_camera_page.dart';
+import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/main.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -523,13 +524,15 @@ class _DesktopTabState extends State<DesktopTab>
 
   @override
   Widget build(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
     return Column(children: [
       Obx(() {
         if (stateGlobal.showTabBar.isTrue &&
             !(kUseCompatibleUiMode && isHideSingleItem())) {
           final showBottomDivider = _showTabBarBottomDivider(tabType);
-          return SizedBox(
+          return Container(
             height: _kTabBarHeight,
+            color: modern.titlebarBg,
             child: Column(
               children: [
                 SizedBox(
@@ -538,8 +541,10 @@ class _DesktopTabState extends State<DesktopTab>
                   child: _buildBar(),
                 ),
                 if (showBottomDivider)
-                  const Divider(
+                  Divider(
                     height: 1,
+                    thickness: 1,
+                    color: modern.border,
                   ),
               ],
             ),
@@ -598,11 +603,10 @@ class _DesktopTabState extends State<DesktopTab>
   /// Check whether to show ListView
   ///
   /// Conditions:
-  /// - hide single item when only has one item (home) on [DesktopTabPage].
+  /// - hide single item only on [DesktopTabType.install]; keep the Home capsule visible on main.
   bool isHideSingleItem() {
     return state.value.tabs.length == 1 &&
-        (controller.tabType == DesktopTabType.main ||
-            controller.tabType == DesktopTabType.install);
+        controller.tabType == DesktopTabType.install;
   }
 
   Widget _buildBar() {
@@ -959,10 +963,9 @@ class _ListView extends StatelessWidget {
   /// Check whether to show ListView
   ///
   /// Conditions:
-  /// - hide single item when only has one item (home) on [DesktopTabPage].
+  /// - hide single item only on [DesktopTabType.install]; keep the Home capsule visible on main.
   bool isHideSingleItem() {
     return state.value.tabs.length == 1 &&
-            controller.tabType == DesktopTabType.main ||
         controller.tabType == DesktopTabType.install;
   }
 
@@ -1081,6 +1084,7 @@ class _TabState extends State<_Tab> with RestorationMixin {
   final RestorableBool restoreHover = RestorableBool(false);
 
   Widget _buildTabContent() {
+    final modern = ModernThemeExtension.of(context);
     bool showIcon =
         widget.selectedIcon != null && widget.unselectedIcon != null;
     bool isSelected = widget.index == widget.selected;
@@ -1089,10 +1093,12 @@ class _TabState extends State<_Tab> with RestorationMixin {
         offstage: !showIcon,
         child: Icon(
           isSelected ? widget.selectedIcon : widget.unselectedIcon,
-          size: _kIconSize,
+          size: 14,
           color: isSelected
-              ? MyTheme.tabbar(context).selectedTabIconColor
-              : MyTheme.tabbar(context).unSelectedTabIconColor,
+              ? (widget.tabType == DesktopTabType.main
+                  ? modern.accent
+                  : MyTheme.tabbar(context).selectedTabIconColor)
+              : modern.textTertiary,
         ).paddingOnly(right: 5));
     final labelWidget = Obx(() {
       return ConstrainedBox(
@@ -1106,6 +1112,8 @@ class _TabState extends State<_Tab> with RestorationMixin {
                   : widget.label.value,
               textAlign: TextAlign.center,
               style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                   color: isSelected
                       ? MyTheme.tabbar(context).selectedTextColor
                       : MyTheme.tabbar(context).unSelectedTextColor),
@@ -1155,61 +1163,84 @@ class _TabState extends State<_Tab> with RestorationMixin {
 
   @override
   Widget build(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
     bool isSelected = widget.index == widget.selected;
     bool showDivider =
         widget.index != widget.selected - 1 && widget.index != widget.selected;
     RxBool hover = restoreHover.value.obs;
-    return Ink(
+    final capsuleHeight = (_showTabBarBottomDivider(widget.tabType)
+            ? _kTabBarHeight - 1
+            : _kTabBarHeight) -
+        4;
+    final selectedBg = widget.selectedTabBackgroundColor ??
+        MyTheme.tabbar(context).selectedTabBackgroundColor ??
+        modern.surface;
+    final unselectedBg =
+        widget.unSelectedTabBackgroundColor ?? Colors.transparent;
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
+        hoverColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
         onHover: (value) {
           hover.value = value;
           restoreHover.value = value;
         },
         onTap: () => widget.onTap(),
-        child: Container(
-            decoration: isSelected && widget.selectedBorderColor != null
-                ? BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: widget.selectedBorderColor!,
-                        width: 1,
-                      ),
-                    ),
-                  )
-                : null,
-            child: Container(
-              color: isSelected
-                  ? widget.selectedTabBackgroundColor
-                  : widget.unSelectedTabBackgroundColor,
-              child: Row(
-                children: [
-                  SizedBox(
-                      // _kTabBarHeight also displays normally
-                      height: _showTabBarBottomDivider(widget.tabType)
-                          ? _kTabBarHeight - 1
-                          : _kTabBarHeight,
-                      child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            _buildTabContent(),
-                            Obx((() => _CloseButton(
-                                  visible: hover.value && widget.closable,
-                                  tabSelected: isSelected,
-                                  onClose: () => widget.onClose(),
-                                )))
-                          ])).paddingOnly(left: 10, right: 5),
-                  Offstage(
-                    offstage: !showDivider,
-                    child: VerticalDivider(
+        child: Row(
+          children: [
+            Obx(() => AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  height: capsuleHeight,
+                  margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                  padding: EdgeInsets.only(
+                      left: 10, right: widget.closable ? 6 : 10),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? selectedBg
+                        : (hover.value ? modern.surfaceHover : unselectedBg),
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(
+                      color: isSelected
+                          ? (widget.selectedBorderColor ?? modern.border)
+                          : Colors.transparent,
                       width: 1,
-                      indent: _kDividerIndent,
-                      endIndent: _kDividerIndent,
-                      color: MyTheme.tabbar(context).dividerColor,
                     ),
-                  )
-                ],
+                    boxShadow: isSelected && !modern.isDark
+                        ? [
+                            BoxShadow(
+                              color: modern.cardShadow,
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _buildTabContent(),
+                      if (widget.closable)
+                        _CloseButton(
+                          visible: hover.value || isSelected,
+                          tabSelected: isSelected,
+                          onClose: () => widget.onClose(),
+                        ),
+                    ],
+                  ),
+                )),
+            Offstage(
+              offstage: !showDivider,
+              child: VerticalDivider(
+                width: 4,
+                indent: 7,
+                endIndent: 7,
+                color: MyTheme.tabbar(context).dividerColor,
               ),
-            )),
+            )
+          ],
+        ),
       ),
     );
   }
@@ -1238,7 +1269,8 @@ class _CloseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-            width: _kIconSize,
+            width: 16,
+            height: 16,
             child: () {
               if (visible) {
                 return InkWell(
@@ -1246,8 +1278,8 @@ class _CloseButton extends StatelessWidget {
                   customBorder: const CircleBorder(),
                   onTap: () => onClose(),
                   child: Icon(
-                    Icons.close,
-                    size: _kIconSize,
+                    Icons.close_rounded,
+                    size: 13,
                     color: tabSelected
                         ? MyTheme.tabbar(context).selectedIconColor
                         : MyTheme.tabbar(context).unSelectedIconColor,
@@ -1257,7 +1289,7 @@ class _CloseButton extends StatelessWidget {
                 return Offstage();
               }
             }())
-        .paddingOnly(left: 10);
+        .paddingOnly(left: 4);
   }
 }
 
@@ -1290,23 +1322,24 @@ class _ActionIconState extends State<ActionIcon> {
 
   @override
   Widget build(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
     return Tooltip(
       message: widget.message != null ? translate(widget.message!) : "",
       waitDuration: const Duration(seconds: 1),
       child: InkWell(
         hoverColor: widget.isClose
-            ? const Color.fromARGB(255, 196, 43, 28)
-            : MyTheme.tabbar(context).hoverColor,
+            ? const Color(0xFFE81123)
+            : modern.surfaceHover,
         onHover: (value) => hover.value = value,
         onTap: widget.onTap,
         onTapDown: widget.onTapDown,
         child: SizedBox(
           height: widget.boxSize,
-          width: widget.boxSize,
+          width: widget.isClose ? widget.boxSize + 8 : widget.boxSize + 4,
           child: widget.onTap == null
               ? Icon(
                   widget.icon,
-                  color: Colors.grey,
+                  color: modern.textTertiary,
                   size: widget.iconSize,
                 )
               : Obx(
@@ -1314,7 +1347,9 @@ class _ActionIconState extends State<ActionIcon> {
                     widget.icon,
                     color: hover.value && widget.isClose
                         ? Colors.white
-                        : MyTheme.tabbar(context).unSelectedIconColor,
+                        : (hover.value
+                            ? modern.textPrimary
+                            : MyTheme.tabbar(context).unSelectedIconColor),
                     size: widget.iconSize,
                   ),
                 ),
@@ -1470,28 +1505,28 @@ class TabbarTheme extends ThemeExtension<TabbarTheme> {
       required this.selectedTabBackgroundColor});
 
   static const light = TabbarTheme(
-      selectedTabIconColor: MyTheme.accent,
-      unSelectedTabIconColor: Color.fromARGB(255, 162, 203, 241),
-      selectedTextColor: Colors.black,
-      unSelectedTextColor: Color.fromARGB(255, 112, 112, 112),
-      selectedIconColor: Color.fromARGB(255, 26, 26, 26),
-      unSelectedIconColor: Color.fromARGB(255, 96, 96, 96),
-      dividerColor: Color.fromARGB(255, 238, 238, 238),
-      hoverColor: Colors.white54,
-      closeHoverColor: Colors.white,
-      selectedTabBackgroundColor: Colors.white54);
+      selectedTabIconColor: ModernColors.lightAccent,
+      unSelectedTabIconColor: ModernColors.lightTextTertiary,
+      selectedTextColor: ModernColors.lightTextPrimary,
+      unSelectedTextColor: ModernColors.lightTextSecondary,
+      selectedIconColor: ModernColors.lightTextSecondary,
+      unSelectedIconColor: ModernColors.lightTextSecondary,
+      dividerColor: ModernColors.lightBorder,
+      hoverColor: ModernColors.lightSurfaceHover,
+      closeHoverColor: Color(0x14000000),
+      selectedTabBackgroundColor: ModernColors.lightSurface);
 
   static const dark = TabbarTheme(
-      selectedTabIconColor: MyTheme.accent,
-      unSelectedTabIconColor: Color.fromARGB(255, 30, 65, 98),
-      selectedTextColor: Colors.white,
-      unSelectedTextColor: Color.fromARGB(255, 192, 192, 192),
-      selectedIconColor: Color.fromARGB(255, 192, 192, 192),
-      unSelectedIconColor: Color.fromARGB(255, 255, 255, 255),
-      dividerColor: Color.fromARGB(255, 64, 64, 64),
-      hoverColor: Colors.black26,
-      closeHoverColor: Colors.black,
-      selectedTabBackgroundColor: Colors.black26);
+      selectedTabIconColor: ModernColors.darkAccentHover,
+      unSelectedTabIconColor: ModernColors.darkTextTertiary,
+      selectedTextColor: ModernColors.darkTextPrimary,
+      unSelectedTextColor: ModernColors.darkTextSecondary,
+      selectedIconColor: ModernColors.darkTextSecondary,
+      unSelectedIconColor: ModernColors.darkTextSecondary,
+      dividerColor: ModernColors.darkBorder,
+      hoverColor: ModernColors.darkSurfaceHover,
+      closeHoverColor: Color(0x1FFFFFFF),
+      selectedTabBackgroundColor: Color(0xFF1E2330));
 
   @override
   ThemeExtension<TabbarTheme> copyWith({

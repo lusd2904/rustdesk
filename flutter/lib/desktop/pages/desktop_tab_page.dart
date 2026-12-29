@@ -3,6 +3,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
+import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -91,19 +92,40 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
 
   @override
   Widget build(BuildContext context) {
+    final modern = ModernThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final canSwitchTheme = !isOptionFixed(kCommConfKeyTheme);
+    final showSettings = !bind.isIncomingOnly() && !bind.isDisableSettings();
     final tabWidget = Container(
         child: Scaffold(
-            backgroundColor: Theme.of(context).colorScheme.background,
+            backgroundColor: modern.canvasBg,
             body: DesktopTab(
               controller: tabController,
-              tail: Offstage(
-                offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
-                child: ActionIcon(
-                  message: 'Settings',
-                  icon: IconFont.menu,
-                  onTap: DesktopTabPage.onAddSetting,
-                  isClose: false,
-                ),
+              tail: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (canSwitchTheme)
+                    ActionIcon(
+                      message: isDark ? 'Light' : 'Dark',
+                      icon: isDark
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                      iconSize: 15,
+                      onTap: () => MyTheme.changeDarkMode(
+                          isDark ? ThemeMode.light : ThemeMode.dark),
+                      isClose: false,
+                    ),
+                  Offstage(
+                    offstage: !showSettings,
+                    child: ActionIcon(
+                      message: 'Settings',
+                      icon: Icons.settings_outlined,
+                      iconSize: 15,
+                      onTap: DesktopTabPage.onAddSetting,
+                      isClose: false,
+                    ),
+                  ),
+                ],
               ),
             )));
     return isMacOS || kUseCompatibleUiMode
