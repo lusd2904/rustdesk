@@ -1,0 +1,33 @@
+diff --git a/src/platform/linux.rs b/src/platform/linux.rs
+index d6b87b3e5..d82cb7ecf 100644
+--- a/src/platform/linux.rs
++++ b/src/platform/linux.rs
+@@ -3439,10 +3439,28 @@ impl Drop for SessionIdleInhibit {
+     }
+ }
+ 
++/// light-locker locks a session again right after the unlock if the screen saver of its X server has
++/// started in the meantime. Local input stops the screen saver, a remote user only connects.
++fn reset_x11_screen_saver() {
++    use hbb_common::x11::xlib;
++    unsafe {
++        let display = xlib::XOpenDisplay(std::ptr::null());
++        if display.is_null() {
++            log::warn!("Failed to open the X display to reset the screen saver");
++            return;
++        }
++        xlib::XResetScreenSaver(display);
++        xlib::XCloseDisplay(display);
++    }
++}
++
+ pub struct WakeLock(Option<keepawake::AwakeHandle>, Option<SessionIdleInhibit>);
+ 
+ impl WakeLock {
+     pub fn new(display: bool, idle: bool, sleep: bool) -> Self {
++        if display && is_x11() {
++            reset_x11_screen_saver();
++        }
+         match keepawake::Builder::new()
+             .display(display)
+             .idle(idle)

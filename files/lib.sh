@@ -63,7 +63,7 @@ X
 logs() { vm 'for f in $(find /root/.local/share/logs /home/*/.local/share/logs -name "*.log" 2>/dev/null); do echo "== $f"; grep -aE "ERROR|WARN|panic|display|DISPLAY|xauth|XAUTH|seat0|session" $f | tail -25 | cut -c1-240; done'; }
 
 # the library built with one fix replaces the one of the package
-fix() { [ -d libs ] || gh run download 52428780808 -R rustdesk/rustdesk -n libs -D libs
+fix() {
   vmcp libs/$1.so root@127.0.0.1:/root/fix.so
   vm 'export DEBIAN_FRONTEND=noninteractive; apt-get install -yq libvpx9 libaom3 libyuv0 libopus0 libpulse0 >/dev/null 2>&1; L=$(readlink -f /usr/share/rustdesk/lib/librustdesk.so); [ -f /root/nightly.so ] || cp $L /root/nightly.so; systemctl stop rustdesk; pkill -x rustdesk; sleep 1; cp /root/fix.so $L; ldd $L | grep "not found"; sha256sum $L; systemctl start rustdesk'; }
 
