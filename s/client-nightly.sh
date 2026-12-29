@@ -43,6 +43,6 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq ./rd.deb xvfb xfwm4 xdot
 Xvfb :5 -screen 0 1920x1080x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:5; (dbus-run-session xfwm4 --compositor=off >/dev/null 2>&1 &); sleep 2
 snap() { import -window root $O/$1.png; echo "client window $1: $(identify -format '%wx%h %k colours' $O/$1.png)"; }
 for n in 1 2 3; do echo "#### nightly, real client, round $n"; clean; lock 100
-(rustdesk --connect 127.0.0.1:21118 --password "$RDPW" > /tmp/client.log 2>&1 &); sleep 14; snap $n-before
+(/usr/bin/rustdesk --connect 127.0.0.1:21118 --password "$RDPW" > /tmp/client.log 2>&1 &); sleep 14; snap $n-before
 xdotool mousemove 960 700 click 1; sleep 1; for c in $(echo "$OSPW" | grep -o .); do xdotool key $c; sleep 0.15; done; snap $n-typed; xdotool key Return; echo "password sent $(date +%T)"
-for t in 4 6 10 25; do sleep $t; echo -n "  +$t s: "; st; done; snap $n-after; pkill -x rustdesk; sleep 4; done
+for t in 4 6 10 25; do sleep $t; echo -n "  +$t s: "; st; done; snap $n-after; pkill -x rustdesk; tail -3 /tmp/client.log | cut -c1-200; sleep 4; done
