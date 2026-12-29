@@ -93,7 +93,7 @@ jobs:
           if mac_arm64:
               macos.append({
                   "target": "aarch64-apple-darwin",
-                  "os": "macos-26",
+                  "os": "macos-15",
                   "arch": "aarch64",
                   "extra-build-args": "--screencapturekit",
                   "vcpkg-triplet": "arm64-osx",
@@ -101,7 +101,7 @@ jobs:
           if mac_x64:
               macos.append({
                   "target": "x86_64-apple-darwin",
-                  "os": "macos-26-intel",
+                  "os": "macos-15-intel",
                   "arch": "x86_64",
                   "extra-build-args": "",
                   "vcpkg-triplet": "x64-osx",
