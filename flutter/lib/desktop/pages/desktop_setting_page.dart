@@ -410,10 +410,11 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
     final hover = false.obs;
     return Obx(() {
       final modern = ModernThemeExtension.of(context);
+      final isHovered = hover.value;
       final selected = tab.key == selectedTab.value;
       final fgColor = selected
           ? (modern.isDark ? modern.accentHover : modern.accent)
-          : (hover.value ? modern.textPrimary : modern.textSecondary);
+          : (isHovered ? modern.textPrimary : modern.textSecondary);
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         child: Material(
@@ -441,7 +442,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
               decoration: BoxDecoration(
                 color: selected
                     ? modern.accentSoft
-                    : (hover.value ? modern.surfaceHover : Colors.transparent),
+                    : (isHovered ? modern.surfaceHover : Colors.transparent),
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Row(

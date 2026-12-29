@@ -86,14 +86,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       child: Row(
         children: [
           SizedBox(
-            width: 30,
-            height: 30,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: FittedBox(
-                fit: BoxFit.contain,
-                child: loadLogo(),
-              ),
+            width: 28,
+            height: 28,
+            child: Center(
+              child: loadIcon(26),
             ),
           ),
           const SizedBox(width: 10),
@@ -452,26 +448,29 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     showToast(translate("Copied"));
                   }
                 },
-                child: Obx(() => TextFormField(
-                      controller: model.serverPasswd,
-                      readOnly: true,
-                      obscureText: hasPassword && _obscurePassword.value,
-                      obscuringCharacter: '•',
-                      decoration: const InputDecoration(
-                        filled: false,
-                        isDense: true,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(vertical: 2),
-                      ),
-                      style: ModernTypography.monoStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: modern.textPrimary,
-                        letterSpacing: 0.8,
-                      ),
-                    ).workaroundFreezeLinuxMint()),
+                child: Obx(() {
+                  final obscure = _obscurePassword.value;
+                  return TextFormField(
+                    controller: model.serverPasswd,
+                    readOnly: true,
+                    obscureText: hasPassword && obscure,
+                    obscuringCharacter: '•',
+                    decoration: const InputDecoration(
+                      filled: false,
+                      isDense: true,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 2),
+                    ),
+                    style: ModernTypography.monoStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: modern.textPrimary,
+                      letterSpacing: 0.8,
+                    ),
+                  ).workaroundFreezeLinuxMint();
+                }),
               ),
             ),
             if (hasPassword)

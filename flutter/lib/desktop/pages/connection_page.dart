@@ -95,7 +95,8 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
                     ? translate("not_ready_status")
                     : translate('Ready');
         widget.onSvcStatusChanged?.call();
-        final showPublicTip = isReady && _svcIsUsingPublicServer.value;
+        final isUsingPublic = _svcIsUsingPublicServer.value;
+        final showPublicTip = isReady && isUsingPublic;
         final pill = Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(

@@ -615,6 +615,7 @@ class _DesktopTabState extends State<DesktopTab>
       children: [
         Expanded(
             child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
                 // custom double tap handler
                 onTap: !isIncomingHomePage && showMaximize
                     ? () {
@@ -1190,46 +1191,49 @@ class _TabState extends State<_Tab> with RestorationMixin {
         onTap: () => widget.onTap(),
         child: Row(
           children: [
-            Obx(() => AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  height: capsuleHeight,
-                  margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                  padding: EdgeInsets.only(
-                      left: 10, right: widget.closable ? 6 : 10),
-                  decoration: BoxDecoration(
+            Obx(() {
+              final isHovered = hover.value;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                height: capsuleHeight,
+                margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                padding: EdgeInsets.only(
+                    left: 10, right: widget.closable ? 6 : 10),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? selectedBg
+                      : (isHovered ? modern.surfaceHover : unselectedBg),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
                     color: isSelected
-                        ? selectedBg
-                        : (hover.value ? modern.surfaceHover : unselectedBg),
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(
-                      color: isSelected
-                          ? (widget.selectedBorderColor ?? modern.border)
-                          : Colors.transparent,
-                      width: 1,
-                    ),
-                    boxShadow: isSelected && !modern.isDark
-                        ? [
-                            BoxShadow(
-                              color: modern.cardShadow,
-                              blurRadius: 3,
-                              offset: const Offset(0, 1),
-                            ),
-                          ]
-                        : null,
+                        ? (widget.selectedBorderColor ?? modern.border)
+                        : Colors.transparent,
+                    width: 1,
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _buildTabContent(),
-                      if (widget.closable)
-                        _CloseButton(
-                          visible: hover.value || isSelected,
-                          tabSelected: isSelected,
-                          onClose: () => widget.onClose(),
-                        ),
-                    ],
-                  ),
-                )),
+                  boxShadow: isSelected && !modern.isDark
+                      ? [
+                          BoxShadow(
+                            color: modern.cardShadow,
+                            blurRadius: 3,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _buildTabContent(),
+                    if (widget.closable)
+                      _CloseButton(
+                        visible: isHovered || isSelected,
+                        tabSelected: isSelected,
+                        onClose: () => widget.onClose(),
+                      ),
+                  ],
+                ),
+              );
+            }),
             Offstage(
               offstage: !showDivider,
               child: VerticalDivider(

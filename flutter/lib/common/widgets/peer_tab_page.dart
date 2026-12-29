@@ -154,6 +154,7 @@ class _PeerTabPageState extends State<PeerTabPage>
         buildDefaultDragHandles: false,
         onReorder: model.reorder,
         scrollDirection: Axis.horizontal,
+        shrinkWrap: modern.isDark,
         physics: const NeverScrollableScrollPhysics(),
         children: model.visibleEnabledOrderedIndexs.map((t) {
           final selected = model.currentTab == t;
@@ -163,14 +164,15 @@ class _PeerTabPageState extends State<PeerTabPage>
             key: ValueKey(t),
             index: counter,
             child: Obx(() {
+              final isHovered = hover.value;
               final textColor = selected
                   ? (modern.isDark ? modern.textPrimary : modern.accent)
-                  : (hover.value ? modern.textPrimary : modern.textSecondary);
+                  : (isHovered ? modern.textPrimary : modern.textSecondary);
               final decoration = modern.isDark
                   ? BoxDecoration(
                       color: selected
                           ? modern.surfaceHover
-                          : (hover.value
+                          : (isHovered
                               ? modern.surfaceHover.withOpacity(0.55)
                               : Colors.transparent),
                       borderRadius: BorderRadius.circular(8),
