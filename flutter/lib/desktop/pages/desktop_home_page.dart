@@ -33,6 +33,9 @@ class DesktopHomePage extends StatefulWidget {
 }
 
 const borderColor = Color(0xFF2F65BA);
+const _kOptionCollapseHomeSidebar = 'collapse-home-sidebar';
+const _kSidebarExpandedWidth = 248.0;
+const _kSidebarCollapsedWidth = 56.0;
 
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
@@ -53,6 +56,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
   final RxBool _obscurePassword = true.obs;
+  bool _sidebarCollapsed = false;
+  final RxBool _collapseBtnHover = false.obs;
+  final RxBool _collapsedExpandHover = false.obs;
+  final RxBool _collapsedCopyHover = false.obs;
+  final RxBool _collapsedSettingsHover = false.obs;
 
   final GlobalKey _childKey = GlobalKey();
 
@@ -78,11 +86,26 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         block: _block, mask: true, use: canBeBlocked, child: child);
   }
 
+  void _toggleSidebar() {
+    final next = !_sidebarCollapsed;
+    setState(() {
+      _sidebarCollapsed = next;
+    });
+    _collapseBtnHover.value = false;
+    _collapsedExpandHover.value = false;
+    _collapsedCopyHover.value = false;
+    _collapsedSettingsHover.value = false;
+    bind.mainSetLocalOption(
+      key: _kOptionCollapseHomeSidebar,
+      value: next ? 'Y' : defaultOptionNo,
+    );
+  }
+
   Widget _buildBrandHeader(BuildContext context) {
     final modern = ModernThemeExtension.of(context);
     final appName = bind.mainGetAppNameSync();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 18, 12, 14),
       child: Row(
         children: [
           SizedBox(
@@ -106,6 +129,149 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               ),
             ),
           ),
+          if (!bind.isIncomingOnly())
+            _sidebarIconButton(
+              key: const ValueKey('home_sidebar_collapse_btn'),
+              context: context,
+              tooltip: translate('Collapse'),
+              hover: _collapseBtnHover,
+              onTap: _toggleSidebar,
+              icon: Obx(() {
+                final hovered = _collapseBtnHover.value;
+                return Icon(
+                  Icons.keyboard_double_arrow_left_rounded,
+                  size: 17,
+                  color: hovered ? modern.textPrimary : modern.textTertiary,
+                );
+              }),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCollapsedRailButton({
+    Key? key,
+    required BuildContext context,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onTap,
+    required RxBool hover,
+    double iconSize = 17,
+  }) {
+    final modern = ModernThemeExtension.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(8),
+        onHover: (v) => hover.value = v,
+        onTap: onTap,
+        child: Obx(() {
+          final hovered = hover.value;
+          return Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: hovered ? modern.surfaceHover : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              icon,
+              size: iconSize,
+              color: hovered ? modern.textPrimary : modern.textSecondary,
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildCollapsedSidebarBody(
+    BuildContext context, {
+    required bool isOutgoingOnly,
+  }) {
+    final modern = ModernThemeExtension.of(context);
+    final appName = bind.mainGetAppNameSync();
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const SizedBox(height: 15),
+          Tooltip(
+            message: appName,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: _toggleSidebar,
+              child: SizedBox(
+                width: 34,
+                height: 34,
+                child: Center(child: loadIcon(26)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _buildCollapsedRailButton(
+            key: const ValueKey('home_sidebar_expand_btn'),
+            context: context,
+            tooltip: translate('Expand'),
+            icon: Icons.keyboard_double_arrow_right_rounded,
+            iconSize: 18,
+            hover: _collapsedExpandHover,
+            onTap: _toggleSidebar,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Container(
+              width: 24,
+              height: 1,
+              color: modern.border,
+            ),
+          ),
+          if (!isOutgoingOnly)
+            Consumer<ServerModel>(
+              builder: (context, model, _) {
+                final id = model.serverId.text.trim();
+                final tip = id.isNotEmpty
+                    ? '${translate("Copy to clipboard")} (${translate("ID")}: $id)'
+                    : translate("Copy to clipboard");
+                return _buildCollapsedRailButton(
+                  key: const ValueKey('home_sidebar_copy_id_btn'),
+                  context: context,
+                  tooltip: tip,
+                  icon: Icons.copy_rounded,
+                  hover: _collapsedCopyHover,
+                  onTap: () {
+                    if (model.serverId.text.isNotEmpty) {
+                      Clipboard.setData(
+                          ClipboardData(text: model.serverId.text));
+                      showToast(translate("Copied"));
+                    }
+                  },
+                );
+              },
+            ),
+          if (!isOutgoingOnly && !bind.isDisableSettings())
+            const SizedBox(height: 6),
+          if (!bind.isDisableSettings())
+            _buildCollapsedRailButton(
+              key: const ValueKey('home_sidebar_settings_btn'),
+              context: context,
+              tooltip: translate('Settings'),
+              icon: Icons.settings_outlined,
+              hover: _collapsedSettingsHover,
+              onTap: () {
+                if (isOutgoingOnly) {
+                  if (DesktopSettingPage.tabKeys.isNotEmpty) {
+                    DesktopSettingPage.switch2page(
+                        DesktopSettingPage.tabKeys[0]);
+                  }
+                } else {
+                  DesktopTabPage.onAddSetting();
+                }
+              },
+            ),
         ],
       ),
     );
@@ -204,78 +370,159 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         ).marginOnly(left: 14, right: 14, bottom: 14)
       ]);
     }
+    if (isIncomingOnly) {
+      return ChangeNotifierProvider.value(
+        value: gFFI.serverModel,
+        child: Container(
+          width: 280.0,
+          color: modern.sidebarBg,
+          child: SingleChildScrollView(
+            controller: _leftPaneScrollController,
+            child: Column(
+              key: _childKey,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final isCollapsed = _sidebarCollapsed;
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
-      child: Container(
-        width: isIncomingOnly ? 280.0 : 248.0,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        width: isCollapsed ? _kSidebarCollapsedWidth : _kSidebarExpandedWidth,
         color: modern.sidebarBg,
         child: Column(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                controller: _leftPaneScrollController,
-                child: Column(
-                  key: _childKey,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
-                ),
-              ),
-            ),
-            if (!isIncomingOnly && !isOutgoingOnly)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-                child: const OnlineStatusWidget(compact: true),
-              ),
-            if (isOutgoingOnly)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Obx(
-                      () => Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: _editHover.value
-                              ? modern.surfaceHover
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.settings_outlined,
-                              color: _editHover.value
-                                  ? modern.textPrimary
-                                  : modern.textSecondary,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              translate('Settings'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: _editHover.value
-                                    ? modern.textPrimary
-                                    : modern.textSecondary,
+              child: ClipRect(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    IgnorePointer(
+                      ignoring: isCollapsed,
+                      child: ExcludeFocus(
+                        excluding: isCollapsed,
+                        child: ExcludeSemantics(
+                          excluding: isCollapsed,
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 140),
+                            opacity: isCollapsed ? 0.0 : 1.0,
+                            child: OverflowBox(
+                              alignment: Alignment.topLeft,
+                              minWidth: _kSidebarExpandedWidth,
+                              maxWidth: _kSidebarExpandedWidth,
+                              child: SingleChildScrollView(
+                                controller: _leftPaneScrollController,
+                                child: Column(
+                                  key: _childKey,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: children,
+                                ),
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                    onTap: () {
-                      if (DesktopSettingPage.tabKeys.isNotEmpty) {
-                        DesktopSettingPage.switch2page(
-                            DesktopSettingPage.tabKeys[0]);
-                      }
-                    },
-                    onHover: (value) => _editHover.value = value,
-                  ),
+                    IgnorePointer(
+                      ignoring: !isCollapsed,
+                      child: ExcludeFocus(
+                        excluding: !isCollapsed,
+                        child: ExcludeSemantics(
+                          excluding: !isCollapsed,
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 140),
+                            opacity: isCollapsed ? 1.0 : 0.0,
+                            child: OverflowBox(
+                              alignment: Alignment.topLeft,
+                              minWidth: _kSidebarCollapsedWidth,
+                              maxWidth: _kSidebarCollapsedWidth,
+                              child: _buildCollapsedSidebarBody(
+                                context,
+                                isOutgoingOnly: isOutgoingOnly,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+              ),
+            ),
+            if (!isOutgoingOnly)
+              Padding(
+                padding: isCollapsed
+                    ? const EdgeInsets.fromLTRB(11, 8, 11, 14)
+                    : const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                child: OnlineStatusWidget(
+                  compact: true,
+                  collapsed: isCollapsed,
+                ),
+              ),
+            if (isOutgoingOnly)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (isCollapsed || constraints.maxWidth < 96) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Obx(
+                          () => Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: _editHover.value
+                                  ? modern.surfaceHover
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.settings_outlined,
+                                  color: _editHover.value
+                                      ? modern.textPrimary
+                                      : modern.textSecondary,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  translate('Settings'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: _editHover.value
+                                        ? modern.textPrimary
+                                        : modern.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        onTap: () {
+                          if (DesktopSettingPage.tabKeys.isNotEmpty) {
+                            DesktopSettingPage.switch2page(
+                                DesktopSettingPage.tabKeys[0]);
+                          }
+                        },
+                        onHover: (value) => _editHover.value = value,
+                      ),
+                    ),
+                  );
+                },
               ),
           ],
         ),
@@ -292,6 +539,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget _sidebarIconButton({
+    Key? key,
     required BuildContext context,
     required String tooltip,
     required Widget icon,
@@ -302,6 +550,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     return Tooltip(
       message: tooltip,
       child: InkWell(
+        key: key,
         borderRadius: BorderRadius.circular(6),
         onHover: (v) => hover.value = v,
         onTap: onTap,
@@ -888,6 +1137,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   @override
   void initState() {
     super.initState();
+    if (!bind.isIncomingOnly()) {
+      _sidebarCollapsed =
+          bind.mainGetLocalOption(key: _kOptionCollapseHomeSidebar) == 'Y';
+    }
     _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
       await gFFI.serverModel.fetchID();
       final error = await bind.mainGetError();

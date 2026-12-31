@@ -27,10 +27,12 @@ class OnlineStatusWidget extends StatefulWidget {
     Key? key,
     this.onSvcStatusChanged,
     this.compact = false,
+    this.collapsed = false,
   }) : super(key: key);
 
   final VoidCallback? onSvcStatusChanged;
   final bool compact;
+  final bool collapsed;
 
   @override
   State<OnlineStatusWidget> createState() => _OnlineStatusWidgetState();
@@ -97,16 +99,19 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
         widget.onSvcStatusChanged?.call();
         final isUsingPublic = _svcIsUsingPublicServer.value;
         final showPublicTip = isReady && isUsingPublic;
-        final pill = Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: dotColor.withOpacity(0.28), width: 1),
-          ),
-          child: Row(
-            children: [
-              Container(
+        return LayoutBuilder(builder: (context, constraints) {
+          if (widget.collapsed || constraints.maxWidth < 96) {
+            final dotPill = Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(10),
+                border:
+                    Border.all(color: dotColor.withOpacity(0.28), width: 1),
+              ),
+              child: Container(
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
@@ -114,48 +119,88 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
                   color: dotColor,
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  statusText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: textColor,
+            );
+            final tipMessage = stopped
+                ? '$statusText · ${translate("Start service")}'
+                : statusText;
+            final VoidCallback? onTap = stopped
+                ? () async {
+                    await start_service(true);
+                  }
+                : (showPublicTip ? onUsePublicServerGuide : null);
+            return Center(
+              child: Tooltip(
+                message: tipMessage,
+                child: onTap != null
+                    ? InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: onTap,
+                        child: dotPill,
+                      )
+                    : dotPill,
+              ),
+            );
+          }
+          final pill = Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: dotColor.withOpacity(0.28), width: 1),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: dotColor,
                   ),
                 ),
-              ),
-              if (stopped)
-                InkWell(
-                  onTap: () async {
-                    await start_service(true);
-                  },
+                const SizedBox(width: 8),
+                Expanded(
                   child: Text(
-                    translate("Start service"),
+                    statusText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
                       color: textColor,
-                      decoration: TextDecoration.underline,
                     ),
                   ),
                 ),
-            ],
-          ),
-        );
-        if (showPublicTip) {
-          return Tooltip(
-            message: translate('setup_server_tip'),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: onUsePublicServerGuide,
-              child: pill,
+                if (stopped)
+                  InkWell(
+                    onTap: () async {
+                      await start_service(true);
+                    },
+                    child: Text(
+                      translate("Start service"),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           );
-        }
-        return pill;
+          if (showPublicTip) {
+            return Tooltip(
+              message: translate('setup_server_tip'),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: onUsePublicServerGuide,
+                child: pill,
+              ),
+            );
+          }
+          return pill;
+        });
       });
     }
 
