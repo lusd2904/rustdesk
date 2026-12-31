@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/desktop/theme/desktop_skin.dart';
 import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/desktop_home_overview.dart';
+import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -69,6 +70,13 @@ void main() {
         selectBestLanIpv4(['127.0.0.1', '198.18.0.1', '100.94.193.7']),
         isNull,
       );
+    });
+
+    test('parseSvcStatusNum maps backend status codes to SvcStatus', () {
+      expect(parseSvcStatusNum(1), SvcStatus.ready);
+      expect(parseSvcStatusNum(0), SvcStatus.connecting);
+      expect(parseSvcStatusNum(-1), SvcStatus.notReady);
+      expect(parseSvcStatusNum(99), SvcStatus.notReady);
     });
   });
 

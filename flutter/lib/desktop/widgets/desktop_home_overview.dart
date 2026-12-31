@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -90,6 +91,12 @@ Future<String?> resolveLocalLanIpv4() async {
   }
 }
 
+SvcStatus parseSvcStatusNum(int statusNum) {
+  if (statusNum == 0) return SvcStatus.connecting;
+  if (statusNum == 1) return SvcStatus.ready;
+  return SvcStatus.notReady;
+}
+
 class DesktopHomeOverview extends StatefulWidget {
   final Widget Function(BuildContext context)? warningBannerBuilder;
 
@@ -108,6 +115,7 @@ class _DesktopHomeOverviewState extends State<DesktopHomeOverview> {
   final RxBool _directIpEnabled = false.obs;
   final RxString _customServer = ''.obs;
   Timer? _refreshTimer;
+  Timer? _statusTimer;
 
   @override
   void initState() {
@@ -117,12 +125,33 @@ class _DesktopHomeOverviewState extends State<DesktopHomeOverview> {
       const Duration(seconds: 12),
       (_) => _refreshLocalMeta(),
     );
+    _statusTimer = periodic_immediate(
+      const Duration(seconds: 1),
+      _pollConnectStatus,
+    );
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _statusTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _pollConnectStatus() async {
+    try {
+      final raw = await bind.mainGetConnectStatus();
+      if (!mounted || raw.isEmpty) return;
+      final status = jsonDecode(raw) as Map<String, dynamic>;
+      final statusNum = status['status_num'] as int?;
+      if (statusNum != null) {
+        stateGlobal.svcStatus.value = parseSvcStatusNum(statusNum);
+      }
+      final videoConnCount = status['video_conn_count'];
+      if (videoConnCount is int) {
+        stateGlobal.videoConnCount.value = videoConnCount;
+      }
+    } catch (_) {}
   }
 
   Future<void> _refreshLocalMeta() async {
@@ -657,7 +686,7 @@ class _DesktopHomeOverviewState extends State<DesktopHomeOverview> {
                   ? translate('not_ready_status')
                   : '随时可连';
 
-      return Container(
+      final pill = Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: dotColor.withOpacity(0.14),
@@ -686,6 +715,17 @@ class _DesktopHomeOverviewState extends State<DesktopHomeOverview> {
           ],
         ),
       );
+      if (stopped) {
+        return Tooltip(
+          message: translate('Start service'),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () => start_service(true),
+            child: pill,
+          ),
+        );
+      }
+      return pill;
     });
   }
 
