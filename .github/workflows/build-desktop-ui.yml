@@ -479,7 +479,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p ./release-assets
-          find ./artifacts -type f \( -name '*.exe' -o -name '*.dmg' \) -exec cp {} ./release-assets/ \;
+          find ./artifacts -maxdepth 2 -type f \( -path './artifacts/rustdesk-windows-*-exe/*.exe' -o -path './artifacts/rustdesk-macos-*-dmg/*.dmg' \) -exec cp {} ./release-assets/ \;
           ls -lh ./release-assets/
 
       - name: Publish Release
