@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
+import 'package:flutter_hbb/desktop/theme/desktop_skin.dart';
+import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
+import 'package:flutter_hbb/mobile/widgets/mobile_skin_widgets.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:settings_ui/settings_ui.dart';
@@ -733,8 +736,27 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final disabledSettings = bind.isDisableSettings();
     final hideSecuritySettings =
         bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) == 'Y';
-    final settings = SettingsList(
-      sections: [
+    return Obx(() {
+      final skinCfg = DesktopSkinController.instance.config.value;
+      final skinGlass = !isWeb && skinCfg.isGlassActive;
+      final skinDark = skinCfg.isDarkSurface(Theme.of(context).brightness);
+      final skinModern = ModernThemeExtension.of(context);
+      final glassSettingsTheme = skinGlass
+          ? SettingsThemeData(
+              settingsListBackground: Colors.transparent,
+              settingsSectionBackground: skinCfg.glassFillStrong(skinDark),
+              titleTextColor: skinModern.textSecondary,
+              settingsTileTextColor: skinModern.textPrimary,
+              tileDescriptionTextColor: skinModern.textSecondary,
+              leadingIconsColor: skinModern.accent,
+              trailingTextColor: skinModern.textSecondary,
+              dividerColor: skinModern.borderStrong,
+            )
+          : null;
+      return SettingsList(
+        lightTheme: glassSettingsTheme,
+        darkTheme: glassSettingsTheme,
+        sections: [
         customClientSection,
         if (!bind.isDisableAccount())
           SettingsSection(
@@ -903,6 +925,19 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
               onPressed: (context) {
                 showLanguageSettings(gFFI.dialogManager);
               }),
+          if (!isWeb)
+            SettingsTile.navigation(
+              title: const Text('外观皮肤（每日自动 · 节日节气）'),
+              description: Obx(() {
+                final cfg = DesktopSkinController.instance.config.value;
+                return Text(cfg.isAutoDaily
+                    ? '${cfg.displayLabel} · ${cfg.resolvedDaily.lunarBadge}'
+                    : cfg.displayLabel);
+              }),
+              leading: const Icon(Icons.auto_awesome_outlined),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onPressed: (context) => showMobileSkinBottomSheet(context),
+            ),
           SettingsTile(
             title: Text(translate(
                 Theme.of(context).brightness == Brightness.light
@@ -1105,8 +1140,8 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
           ],
         ),
       ],
-    );
-    return settings;
+      );
+    });
   }
 
   Future<bool> canStartOnBoot() async {

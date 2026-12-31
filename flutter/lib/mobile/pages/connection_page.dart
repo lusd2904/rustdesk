@@ -4,6 +4,9 @@ import 'package:auto_size_text_field/auto_size_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
+import 'package:flutter_hbb/desktop/theme/desktop_skin.dart';
+import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
+import 'package:flutter_hbb/mobile/widgets/mobile_skin_widgets.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
@@ -80,20 +83,36 @@ class _ConnectionPageState extends State<ConnectionPage> {
   @override
   Widget build(BuildContext context) {
     Provider.of<FfiModel>(context);
-    return CustomScrollView(
-      slivers: [
-        SliverList(
-            delegate: SliverChildListDelegate([
-          if (!bind.isCustomClient() && !isIOS)
-            Obx(() => _buildUpdateUI(stateGlobal.updateUrl.value)),
-          _buildRemoteIDTextField(),
-        ])),
-        SliverFillRemaining(
-          hasScrollBody: true,
-          child: PeerTabPage(),
-        )
-      ],
-    ).marginOnly(top: 2, left: 10, right: 10);
+    return Obx(() {
+      final cfg = DesktopSkinController.instance.config.value;
+      final isGlass = !isWeb && cfg.isGlassActive;
+      final peerPanel = isGlass
+          ? Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
+              child: DesktopGlassCard(
+                borderRadius: 15,
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                child: PeerTabPage(),
+              ),
+            )
+          : PeerTabPage();
+
+      return CustomScrollView(
+        slivers: [
+          SliverList(
+              delegate: SliverChildListDelegate([
+            if (!bind.isCustomClient() && !isIOS)
+              Obx(() => _buildUpdateUI(stateGlobal.updateUrl.value)),
+            if (!isWeb) const MobileDailyDoodleCard(),
+            _buildRemoteIDTextField(),
+          ])),
+          SliverFillRemaining(
+            hasScrollBody: true,
+            child: peerPanel,
+          )
+        ],
+      ).marginOnly(top: 2, left: 10, right: 10);
+    });
   }
 
   /// Callback for the connect button.
@@ -148,14 +167,23 @@ class _ConnectionPageState extends State<ConnectionPage> {
   /// UI for the remote ID TextField.
   /// Search for a peer and connect to it if the id exists.
   Widget _buildRemoteIDTextField() {
+    final cfg = DesktopSkinController.instance.config.value;
+    final isGlass = !isWeb && cfg.isGlassActive;
+    final isDark = cfg.isDarkSurface(Theme.of(context).brightness);
+    final modern = ModernThemeExtension.of(context);
     final w = SizedBox(
       height: 84,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         child: Ink(
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.all(Radius.circular(13)),
+            color: isGlass
+                ? cfg.glassFillStrong(isDark)
+                : Theme.of(context).cardColor,
+            borderRadius: const BorderRadius.all(Radius.circular(13)),
+            border: isGlass
+                ? Border.all(color: cfg.glassBorder(isDark), width: 1)
+                : null,
           ),
           child: Row(
             children: <Widget>[
@@ -230,26 +258,30 @@ class _ConnectionPageState extends State<ConnectionPage> {
                         onChanged: (String text) {
                           _idController.id = text;
                         },
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'WorkSans',
                           fontWeight: FontWeight.bold,
                           fontSize: 30,
-                          color: MyTheme.idColor,
+                          color: isGlass ? modern.textPrimary : MyTheme.idColor,
                         ),
                         decoration: InputDecoration(
                           labelText: translate('Remote ID'),
                           // hintText: 'Enter your remote ID',
                           border: InputBorder.none,
-                          helperStyle: const TextStyle(
+                          helperStyle: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
-                            color: MyTheme.darkGray,
+                            color: isGlass
+                                ? modern.textSecondary
+                                : MyTheme.darkGray,
                           ),
-                          labelStyle: const TextStyle(
+                          labelStyle: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 16,
                             letterSpacing: 0.2,
-                            color: MyTheme.darkGray,
+                            color: isGlass
+                                ? modern.textSecondary
+                                : MyTheme.darkGray,
                           ),
                         ),
                         inputFormatters: [IDTextInputFormatter()],
@@ -338,8 +370,9 @@ class _ConnectionPageState extends State<ConnectionPage> {
                 width: 60,
                 height: 60,
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_forward,
-                      color: MyTheme.darkGray, size: 45),
+                  icon: Icon(Icons.arrow_forward,
+                      color: isGlass ? modern.accent : MyTheme.darkGray,
+                      size: 45),
                   onPressed: onConnect,
                 ),
               ),

@@ -4,6 +4,7 @@ import 'package:flutter_hbb/desktop/theme/desktop_seasonal_themes.dart';
 import 'package:flutter_hbb/desktop/theme/desktop_skin.dart';
 import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/desktop_home_overview.dart';
+import 'package:flutter_hbb/mobile/widgets/mobile_skin_widgets.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -337,6 +338,67 @@ void main() {
         DesktopSkinController.instance.config.value.autoPreviewThemeId,
         '',
       );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('renders mobile portrait skin button, Doodle card & bottom sheet without overflow',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      DesktopSkinController.instance.resetForTest(DesktopSkinConfig(
+        skinId: DesktopSkinId.autoDaily,
+        calendarDate: DateTime(2026, 9, 25), // 2026 中秋节
+      ));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(
+            extensions: const [ModernThemeExtension.dark],
+          ),
+          home: DesktopSkinScope(
+            transparentScaffold: true,
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: AppBar(
+                title: const Text('RustDesk'),
+                actions: const [MobileSkinAppBarAction()],
+              ),
+              body: const Padding(
+                padding: EdgeInsets.all(10),
+                child: Column(
+                  children: [
+                    MobileDailyDoodleCard(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('mobile_daily_doodle_card')),
+          findsOneWidget);
+      expect(find.text('中秋团圆'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('mobile_skin_picker_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('外观皮肤工坊'), findsOneWidget);
+
+      await tester.tap(find.text('西方精选 (5)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('万圣节'));
+      await tester.pumpAndSettle();
+      expect(
+        DesktopSkinController.instance.config.value.autoPreviewThemeId,
+        'fest_halloween',
+      );
+
+      await tester.tap(find.byKey(const ValueKey('mobile_skin_tab_classic')));
+      await tester.pumpAndSettle();
+      expect(find.text('从相册选择壁纸'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

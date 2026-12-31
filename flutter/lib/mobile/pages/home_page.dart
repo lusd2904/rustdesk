@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/desktop/theme/desktop_skin.dart';
 import 'package:flutter_hbb/mobile/pages/server_page.dart';
 import 'package:flutter_hbb/mobile/pages/settings_page.dart';
+import 'package:flutter_hbb/mobile/widgets/mobile_skin_widgets.dart';
 import 'package:flutter_hbb/web/settings_page.dart';
 import 'package:get/get.dart';
 import '../../common.dart';
@@ -61,49 +63,75 @@ class HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-        onWillPop: () async {
-          if (_selectedIndex != 0) {
-            setState(() {
-              _selectedIndex = 0;
-            });
-          } else {
-            return true;
-          }
-          return false;
-        },
-        child: Scaffold(
-          // backgroundColor: MyTheme.grayBg,
-          appBar: AppBar(
-            centerTitle: true,
-            title: appTitle(),
-            actions: _pages.elementAt(_selectedIndex).appBarActions,
-          ),
-          bottomNavigationBar: BottomNavigationBar(
-            key: navigationBarKey,
-            items: _pages
-                .map((page) =>
-                    BottomNavigationBarItem(icon: page.icon, label: page.title))
-                .toList(),
-            currentIndex: _selectedIndex,
-            type: BottomNavigationBarType.fixed,
-            selectedItemColor: MyTheme.accent, //
-            unselectedItemColor: MyTheme.darkGray,
-            onTap: (index) => setState(() {
-              // close chat overlay when go chat page
-              if (_selectedIndex != index) {
-                _selectedIndex = index;
-                if (isChatPageCurrentTab) {
-                  gFFI.chatModel.hideChatIconOverlay();
-                  gFFI.chatModel.hideChatWindowOverlay();
-                  gFFI.chatModel.mobileClearClientUnread(
-                      gFFI.chatModel.currentKey.connId);
+    DesktopSkinController.instance.ensureLoaded();
+    return DesktopSkinScope(
+      transparentScaffold: true,
+      child: Obx(() {
+        final cfg = DesktopSkinController.instance.config.value;
+        final isGlass = cfg.isGlassActive;
+        final isDark = cfg.isDarkSurface(Theme.of(context).brightness);
+        final modern = cfg.resolveModernTheme(Theme.of(context).brightness);
+        final page = _pages.elementAt(_selectedIndex);
+        final appBarActions = <Widget>[
+          ...page.appBarActions,
+          const MobileSkinAppBarAction(),
+        ];
+
+        return WillPopScope(
+          onWillPop: () async {
+            if (_selectedIndex != 0) {
+              setState(() {
+                _selectedIndex = 0;
+              });
+            } else {
+              return true;
+            }
+            return false;
+          },
+          child: Scaffold(
+            backgroundColor: isGlass ? Colors.transparent : null,
+            appBar: AppBar(
+              centerTitle: true,
+              elevation: isGlass ? 0 : null,
+              scrolledUnderElevation: isGlass ? 0 : null,
+              backgroundColor:
+                  isGlass ? cfg.titlebarGlassFill(isDark) : null,
+              foregroundColor: isGlass ? modern.textPrimary : null,
+              title: appTitle(),
+              actions: appBarActions,
+            ),
+            bottomNavigationBar: BottomNavigationBar(
+              key: navigationBarKey,
+              backgroundColor:
+                  isGlass ? cfg.titlebarGlassFill(isDark) : null,
+              elevation: isGlass ? 0 : null,
+              items: _pages
+                  .map((p) => BottomNavigationBarItem(
+                      icon: p.icon, label: p.title))
+                  .toList(),
+              currentIndex: _selectedIndex,
+              type: BottomNavigationBarType.fixed,
+              selectedItemColor: isGlass ? modern.accent : MyTheme.accent,
+              unselectedItemColor:
+                  isGlass ? modern.textSecondary : MyTheme.darkGray,
+              onTap: (index) => setState(() {
+                // close chat overlay when go chat page
+                if (_selectedIndex != index) {
+                  _selectedIndex = index;
+                  if (isChatPageCurrentTab) {
+                    gFFI.chatModel.hideChatIconOverlay();
+                    gFFI.chatModel.hideChatWindowOverlay();
+                    gFFI.chatModel.mobileClearClientUnread(
+                        gFFI.chatModel.currentKey.connId);
+                  }
                 }
-              }
-            }),
+              }),
+            ),
+            body: page,
           ),
-          body: _pages.elementAt(_selectedIndex),
-        ));
+        );
+      }),
+    );
   }
 
   Widget appTitle() {

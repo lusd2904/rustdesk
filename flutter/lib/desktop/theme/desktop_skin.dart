@@ -5,6 +5,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:file_picker/file_picker.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_hbb/common.dart' hide Dialog;
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/theme/desktop_lunar_calendar.dart';
@@ -831,23 +832,27 @@ class DesktopSkinController {
         kOptionDesktopSkinId,
         DesktopSkinConfig.skinIdToStorage(DesktopSkinId.customColor),
       );
-      if (!isOptionFixed(kCommConfKeyTheme)) {
-        try {
-          await MyTheme.changeDarkMode(
-              resolvedDark ? ThemeMode.dark : ThemeMode.light);
-        } catch (_) {}
-      }
+      await _syncHostThemeMode(next);
     }
   }
 
   Future<bool> pickAndSaveCustomImage() async {
     ensureLoaded();
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      allowMultiple: false,
-      dialogTitle: '选择壁纸图片',
-    );
-    final srcPath = result?.files.single.path;
+    String? srcPath;
+    if (isIOS || isAndroid) {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 2048,
+      );
+      srcPath = picked?.path;
+    } else {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+        dialogTitle: '选择壁纸图片',
+      );
+      srcPath = result?.files.single.path;
+    }
     if (srcPath == null || srcPath.isEmpty) return false;
     final srcFile = File(srcPath);
     if (!srcFile.existsSync()) return false;
@@ -937,12 +942,9 @@ class DesktopSkinController {
     ensureLoaded();
     config.value = config.value.copyWith(darkGlass: dark);
     await _saveOpt(kOptionDesktopSkinDarkGlass, dark ? 'Y' : '');
-    if ((config.value.skinId == DesktopSkinId.customColor ||
-            config.value.skinId == DesktopSkinId.customImage) &&
-        !isOptionFixed(kCommConfKeyTheme)) {
-      try {
-        await MyTheme.changeDarkMode(dark ? ThemeMode.dark : ThemeMode.light);
-      } catch (_) {}
+    if (config.value.skinId == DesktopSkinId.customColor ||
+        config.value.skinId == DesktopSkinId.customImage) {
+      await _syncHostThemeMode(config.value);
     }
   }
 
@@ -960,11 +962,13 @@ class DesktopSkinController {
 class DesktopSkinScope extends StatelessWidget {
   final Widget child;
   final double extraBackdropBlur;
+  final bool transparentScaffold;
 
   const DesktopSkinScope({
     Key? key,
     required this.child,
     this.extraBackdropBlur = 0.0,
+    this.transparentScaffold = false,
   }) : super(key: key);
 
   @override
@@ -976,15 +980,28 @@ class DesktopSkinScope extends StatelessWidget {
       final isDark = cfg.isDarkSurface(baseTheme.brightness);
       final resolvedModern = cfg.resolveModernTheme(baseTheme.brightness);
 
+      final polarityBase = (transparentScaffold &&
+              cfg.isGlassActive &&
+              baseTheme.brightness !=
+                  (isDark ? Brightness.dark : Brightness.light))
+          ? (isDark ? MyTheme.darkTheme : MyTheme.lightTheme)
+          : baseTheme;
+
       final existingExts = Map<Object, ThemeExtension<dynamic>>.from(
-        baseTheme.extensions,
+        polarityBase.extensions,
       );
       existingExts[ModernThemeExtension] = resolvedModern;
 
       final derivedTheme = cfg.isGlassActive
-          ? baseTheme.copyWith(
+          ? polarityBase.copyWith(
               brightness: isDark ? Brightness.dark : Brightness.light,
-              colorScheme: baseTheme.colorScheme.copyWith(
+              scaffoldBackgroundColor: transparentScaffold
+                  ? Colors.transparent
+                  : polarityBase.scaffoldBackgroundColor,
+              cardColor: transparentScaffold
+                  ? cfg.glassFillStrong(isDark)
+                  : polarityBase.cardColor,
+              colorScheme: polarityBase.colorScheme.copyWith(
                 brightness: isDark ? Brightness.dark : Brightness.light,
                 primary: resolvedModern.accent,
               ),
