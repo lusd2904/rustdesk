@@ -35,6 +35,7 @@ class GestureIcons {
 }
 
 typedef OnTouchModeChange = void Function(bool);
+typedef OnTouchOneFingerPanCanvasChange = void Function(bool);
 
 class GestureHelp extends StatefulWidget {
   GestureHelp(
@@ -42,26 +43,33 @@ class GestureHelp extends StatefulWidget {
       required this.touchMode,
       required this.onTouchModeChange,
       required this.virtualMouseMode,
+      this.touchOneFingerPanCanvas = true,
+      this.onTouchOneFingerPanCanvasChange,
       this.inputModel})
       : super(key: key);
   final bool touchMode;
   final OnTouchModeChange onTouchModeChange;
   final VirtualMouseMode virtualMouseMode;
+  final bool touchOneFingerPanCanvas;
+  final OnTouchOneFingerPanCanvasChange? onTouchOneFingerPanCanvasChange;
   final InputModel? inputModel;
 
   @override
-  State<StatefulWidget> createState() =>
-      _GestureHelpState(touchMode, virtualMouseMode);
+  State<StatefulWidget> createState() => _GestureHelpState(
+      touchMode, touchOneFingerPanCanvas, virtualMouseMode);
 }
 
 class _GestureHelpState extends State<GestureHelp> {
   late int _selectedIndex;
   late bool _touchMode;
+  late bool _touchOneFingerPanCanvas;
   final VirtualMouseMode _virtualMouseMode;
 
-  _GestureHelpState(bool touchMode, VirtualMouseMode virtualMouseMode)
+  _GestureHelpState(bool touchMode, bool touchOneFingerPanCanvas,
+      VirtualMouseMode virtualMouseMode)
       : _virtualMouseMode = virtualMouseMode {
     _touchMode = touchMode;
+    _touchOneFingerPanCanvas = touchOneFingerPanCanvas;
     _selectedIndex = _touchMode ? 1 : 0;
   }
 
@@ -150,6 +158,39 @@ class _GestureHelpState extends State<GestureHelp> {
                           ],
                         ),
                       ),
+                      if (_touchMode &&
+                          widget.onTouchOneFingerPanCanvasChange != null)
+                        Transform.translate(
+                          offset: const Offset(-10.0, -8.0),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Checkbox(
+                                value: _touchOneFingerPanCanvas,
+                                onChanged: (value) {
+                                  if (value == null) return;
+                                  setState(() {
+                                    _touchOneFingerPanCanvas = value;
+                                  });
+                                  widget
+                                      .onTouchOneFingerPanCanvasChange!(value);
+                                },
+                              ),
+                              InkWell(
+                                onTap: () {
+                                  final next = !_touchOneFingerPanCanvas;
+                                  setState(() {
+                                    _touchOneFingerPanCanvas = next;
+                                  });
+                                  widget
+                                      .onTouchOneFingerPanCanvasChange!(next);
+                                },
+                                child: Text(
+                                    '${translate("One-Finger Move")}: ${translate("Canvas Move")}'),
+                              ),
+                            ],
+                          ),
+                        ),
                       if (_touchMode && _virtualMouseMode.showVirtualMouse)
                         Padding(
                           // Indent "Virtual mouse size"
@@ -295,17 +336,30 @@ class _GestureHelpState extends State<GestureHelp> {
                               width,
                               GestureIcons.iconGestureFSwipeRight,
                               translate("One-Finger Move"),
-                              translate("Mouse Drag")),
+                              _touchOneFingerPanCanvas
+                                  ? translate("Canvas Move")
+                                  : translate("Mouse Drag")),
+                          if (_touchOneFingerPanCanvas)
+                            GestureInfo(
+                                width,
+                                GestureIcons.iconGestureFdoubleTap,
+                                translate("Double Tap & Move"),
+                                translate("Mouse Drag")),
                           GestureInfo(
                               width,
-                              GestureIcons.iconGestureFThreeFingers,
-                              translate("Three-Finger vertically"),
+                              _touchOneFingerPanCanvas
+                                  ? GestureIcons.iconGestureFDragUpDown_
+                                  : GestureIcons.iconGestureFThreeFingers,
+                              _touchOneFingerPanCanvas
+                                  ? translate("Two-Finger Move")
+                                  : translate("Three-Finger vertically"),
                               translate("Mouse Wheel")),
-                          GestureInfo(
-                              width,
-                              GestureIcons.iconGestureFDrag,
-                              translate("Two-Finger Move"),
-                              translate("Canvas Move")),
+                          if (!_touchOneFingerPanCanvas)
+                            GestureInfo(
+                                width,
+                                GestureIcons.iconGestureFDrag,
+                                translate("Two-Finger Move"),
+                                translate("Canvas Move")),
                           GestureInfo(
                               width,
                               GestureIcons.iconGesturePinch,

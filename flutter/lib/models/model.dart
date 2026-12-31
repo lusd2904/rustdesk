@@ -116,7 +116,10 @@ class FfiModel with ChangeNotifier {
   final _permissions = <String, bool>{};
   bool? _secure;
   bool? _direct;
+  static const String kTouchOneFingerPanCanvasOption =
+      'touch-one-finger-pan-canvas';
   bool _touchMode = false;
+  bool _touchOneFingerPanCanvas = true;
   late VirtualMouseMode virtualMouseMode;
   Timer? _timer;
   Timer? _restartReconnectDelayTimer;
@@ -159,6 +162,7 @@ class FfiModel with ChangeNotifier {
   bool get inputBlocked => _inputBlocked;
 
   bool get touchMode => _touchMode;
+  bool get touchOneFingerPanCanvas => _touchOneFingerPanCanvas;
 
   bool get isPeerAndroid => _pi.platform == kPeerPlatformAndroid;
   bool get isPeerMobile => isPeerAndroid;
@@ -215,6 +219,14 @@ class FfiModel with ChangeNotifier {
       _touchMode = !_touchMode;
       notifyListeners();
     }
+  }
+
+  void setTouchOneFingerPanCanvas(bool value) {
+    if (_touchOneFingerPanCanvas == value) return;
+    _touchOneFingerPanCanvas = value;
+    bind.mainSetLocalOption(
+        key: kTouchOneFingerPanCanvasOption, value: value ? 'Y' : 'N');
+    notifyListeners();
   }
 
   updatePermission(Map<String, dynamic> evt, String id) {
@@ -1409,10 +1421,13 @@ class FfiModel with ChangeNotifier {
       } else {
         final optSession = await bind.sessionGetOption(
             sessionId: sessionId, arg: kOptionTouchMode);
-        _touchMode = optSession != '';
+        _touchMode = optSession != '' || isMobile;
       }
     }
     if (isMobile) {
+      final panOpt = bind.mainGetLocalOption(
+          key: kTouchOneFingerPanCanvasOption);
+      _touchOneFingerPanCanvas = panOpt != 'N';
       virtualMouseMode.loadOptions();
     }
     if (connType == ConnType.fileTransfer) {
@@ -2739,6 +2754,31 @@ class CanvasModel with ChangeNotifier {
 
   panY(double dy) {
     _y += dy;
+    if (isMobile) {
+      isMobileCanvasChanged = true;
+    }
+    notifyListeners();
+  }
+
+  void panClamped(double dx, double dy) {
+    if (dx == 0 && dy == 0) return;
+    final contentWidth = getDisplayWidth() * _scale;
+    final contentHeight = getDisplayHeight() * _scale;
+    final nextX = clampCanvasPanAxis(
+      current: _x,
+      delta: dx,
+      contentSize: contentWidth,
+      viewportSize: size.width,
+    );
+    final nextY = clampCanvasPanAxis(
+      current: _y,
+      delta: dy,
+      contentSize: contentHeight,
+      viewportSize: size.height,
+    );
+    if (nextX == _x && nextY == _y) return;
+    _x = nextX;
+    _y = nextY;
     if (isMobile) {
       isMobileCanvasChanged = true;
     }
@@ -4675,4 +4715,28 @@ Future<void> initializeCursorAndCanvas(FFI ffi) async {
 
 clearWaitingForImage(OverlayDialogManager? dialogManager, SessionID sessionId) {
   dialogManager?.dismissByTag('$sessionId-waiting-for-image');
+}
+
+double clampCanvasPanAxis({
+  required double current,
+  required double delta,
+  required double contentSize,
+  required double viewportSize,
+}) {
+  final target = current + delta;
+  if (viewportSize <= 0 || contentSize <= 0) {
+    return target;
+  }
+  final double minBound;
+  final double maxBound;
+  if (contentSize > viewportSize) {
+    minBound = viewportSize - contentSize;
+    maxBound = 0.0;
+  } else {
+    minBound = 0.0;
+    maxBound = viewportSize - contentSize;
+  }
+  final lower = min(minBound, current);
+  final upper = max(maxBound, current);
+  return target.clamp(lower, upper).toDouble();
 }

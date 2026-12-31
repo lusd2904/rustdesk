@@ -975,6 +975,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 final v = gFFI.ffiModel.touchMode ? 'Y' : 'N';
                 bind.mainSetLocalOption(key: kOptionTouchMode, value: v);
               },
+              touchOneFingerPanCanvas: gFFI.ffiModel.touchOneFingerPanCanvas,
+              onTouchOneFingerPanCanvasChange: (v) {
+                gFFI.ffiModel.setTouchOneFingerPanCanvas(v);
+              },
               virtualMouseMode: gFFI.ffiModel.virtualMouseMode,
               inputModel: gFFI.inputModel,
             )));

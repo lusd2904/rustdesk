@@ -282,10 +282,30 @@ class HoldTapMoveGestureRecognizer extends GestureRecognizer {
         _registerFirstTap(tracker);
       } else if (_secondTap != null) {
         if (event.pointer == _secondTap!.pointer) {
-          if (onHoldDragEnd != null) {
-            onHoldDragEnd!(DragEndDetails());
-            _secondTap = null;
-            _isStart = false;
+          final wasStarted = _isStart;
+          _stopSecondTapDownTimer();
+          _freezeTracker(tracker);
+          _trackers.remove(tracker.pointer);
+          _secondTap = null;
+          _isStart = false;
+          if (wasStarted) {
+            if (_firstTap != null) {
+              GestureBinding.instance.gestureArena.release(_firstTap!.pointer);
+              _firstTap = null;
+            }
+            GestureBinding.instance.gestureArena.release(tracker.pointer);
+            if (onHoldDragEnd != null) {
+              onHoldDragEnd!(DragEndDetails());
+            }
+          } else {
+            if (_firstTap != null) {
+              final first = _firstTap!;
+              _firstTap = null;
+              first.entry.resolve(GestureDisposition.rejected);
+              GestureBinding.instance.gestureArena.release(first.pointer);
+            }
+            tracker.entry.resolve(GestureDisposition.rejected);
+            GestureBinding.instance.gestureArena.release(tracker.pointer);
           }
         }
       } else {
@@ -344,6 +364,8 @@ class HoldTapMoveGestureRecognizer extends GestureRecognizer {
     if (onHoldDragStart != null) {
       onHoldDragStart!(DragStartDetails(
         kind: _lastPointerDownEvent?.kind,
+        globalPosition: _lastPointerDownEvent?.position ?? Offset.zero,
+        localPosition: _lastPointerDownEvent?.localPosition ?? Offset.zero,
       ));
     }
   }
@@ -409,15 +431,12 @@ class HoldTapMoveGestureRecognizer extends GestureRecognizer {
     if (_firstTap != null) {
       _stopFirstTapUpTimer();
       _freezeTracker(_firstTap!);
-      _firstTap = null;
     }
 
     _startSecondTapDownTimer();
     GestureBinding.instance.gestureArena.hold(tracker.pointer);
 
     _secondTap = tracker;
-
-    // TODO
   }
 
   void _clearTrackers() {
