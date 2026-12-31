@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
@@ -6,6 +7,8 @@ import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart' hide Dialog;
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/theme/desktop_lunar_calendar.dart';
+import 'package:flutter_hbb/desktop/theme/desktop_seasonal_themes.dart';
 import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:get/get.dart';
@@ -19,8 +22,12 @@ const String kOptionDesktopSkinBlur = 'desktop-skin-blur';
 const String kOptionDesktopSkinDim = 'desktop-skin-dim';
 const String kOptionDesktopSkinDarkGlass = 'desktop-skin-dark-glass';
 const String kOptionDesktopHomeLayout = 'desktop-home-layout';
+const String kOptionDesktopSkinAutoPreview = 'desktop-skin-auto-preview';
+const String kOptionDesktopSkinAutoShuffle = 'desktop-skin-auto-shuffle';
+const String kOptionDesktopSkinShowBanner = 'desktop-skin-show-banner';
 
 enum DesktopSkinId {
+  autoDaily,
   classic,
   sunrise,
   sunset,
@@ -29,6 +36,11 @@ enum DesktopSkinId {
   auroraDark,
   customColor,
   customImage,
+}
+
+enum DesktopSkinDialogTab {
+  seasonal,
+  classicCustom,
 }
 
 enum DesktopHomeLayout {
@@ -115,24 +127,42 @@ class DesktopSkinConfig {
   final double dimOpacity;
   final bool darkGlass;
   final DesktopHomeLayout homeLayout;
+  final String autoPreviewThemeId;
+  final int autoShuffleOffset;
+  final bool showDoodleBanner;
+  final DateTime? calendarDate;
 
   const DesktopSkinConfig({
-    this.skinId = DesktopSkinId.sunrise,
+    this.skinId = DesktopSkinId.autoDaily,
     this.customColorHex = '#0284C7',
     this.customImagePath = '',
     this.blurRadius = 0.0,
     this.dimOpacity = 0.16,
     this.darkGlass = false,
     this.homeLayout = DesktopHomeLayout.stackedOverview,
+    this.autoPreviewThemeId = '',
+    this.autoShuffleOffset = 0,
+    this.showDoodleBanner = true,
+    this.calendarDate,
   });
 
+  bool get isAutoDaily => skinId == DesktopSkinId.autoDaily;
+
   bool get isGlassActive => skinId != DesktopSkinId.classic;
+
+  ResolvedDailySkin get resolvedDaily => DesktopSeasonalThemes.resolveForDate(
+        calendarDate ?? DateTime.now(),
+        previewThemeId: autoPreviewThemeId,
+        shuffleOffset: autoShuffleOffset,
+      );
 
   bool get hasValidCustomImage =>
       customImagePath.isNotEmpty && File(customImagePath).existsSync();
 
   String? get scenicAssetPath {
     switch (skinId) {
+      case DesktopSkinId.autoDaily:
+        return resolvedDaily.theme.scenicAssetPath;
       case DesktopSkinId.sunrise:
         return 'assets/skins/theme_bg_sunrise.jpg';
       case DesktopSkinId.sunset:
@@ -146,6 +176,8 @@ class DesktopSkinConfig {
 
   Alignment get scenicAlignment {
     switch (skinId) {
+      case DesktopSkinId.autoDaily:
+        return resolvedDaily.theme.scenicAlignment;
       case DesktopSkinId.snow:
         return const Alignment(0, 0.52);
       case DesktopSkinId.sunrise:
@@ -156,10 +188,13 @@ class DesktopSkinConfig {
     }
   }
 
-  String get displayLabel => skinDisplayName(skinId);
+  String get displayLabel =>
+      isAutoDaily ? resolvedDaily.titlebarLabel : skinDisplayName(skinId);
 
   static String skinDisplayName(DesktopSkinId id) {
     switch (id) {
+      case DesktopSkinId.autoDaily:
+        return '每日自动';
       case DesktopSkinId.classic:
         return '经典纯净';
       case DesktopSkinId.sunrise:
@@ -181,6 +216,8 @@ class DesktopSkinConfig {
 
   static String skinIdToStorage(DesktopSkinId id) {
     switch (id) {
+      case DesktopSkinId.autoDaily:
+        return 'auto';
       case DesktopSkinId.classic:
         return 'classic';
       case DesktopSkinId.sunrise:
@@ -202,6 +239,8 @@ class DesktopSkinConfig {
 
   static DesktopSkinId parseSkinId(String raw) {
     switch (raw.trim().toLowerCase()) {
+      case 'auto':
+        return DesktopSkinId.autoDaily;
       case 'classic':
         return DesktopSkinId.classic;
       case 'sunrise':
@@ -219,7 +258,7 @@ class DesktopSkinConfig {
       case 'custom_image':
         return DesktopSkinId.customImage;
       default:
-        return DesktopSkinId.sunrise;
+        return DesktopSkinId.autoDaily;
     }
   }
 
@@ -261,6 +300,8 @@ class DesktopSkinConfig {
 
   bool isDarkSurface(Brightness hostBrightness) {
     switch (skinId) {
+      case DesktopSkinId.autoDaily:
+        return resolvedDaily.theme.isDark;
       case DesktopSkinId.classic:
         return hostBrightness == Brightness.dark;
       case DesktopSkinId.sunrise:
@@ -294,6 +335,8 @@ class DesktopSkinConfig {
 
   Color accentColor(bool isDark) {
     switch (skinId) {
+      case DesktopSkinId.autoDaily:
+        return resolvedDaily.theme.accentPrimary;
       case DesktopSkinId.classic:
         return isDark ? ModernColors.darkAccent : ModernColors.lightAccent;
       case DesktopSkinId.sunrise:
@@ -314,6 +357,13 @@ class DesktopSkinConfig {
 
   LinearGradient accentGradient(bool isDark) {
     switch (skinId) {
+      case DesktopSkinId.autoDaily:
+        final t = resolvedDaily.theme;
+        return LinearGradient(
+          colors: [t.accentPrimary, t.accentSecondary],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        );
       case DesktopSkinId.classic:
         return LinearGradient(
           colors: isDark
@@ -364,6 +414,9 @@ class DesktopSkinConfig {
 
   Color glassFill(bool isDark) {
     switch (skinId) {
+      case DesktopSkinId.autoDaily:
+        final t = resolvedDaily.theme;
+        return t.glassTint.withOpacity(t.isDark ? 0.58 : 0.70);
       case DesktopSkinId.classic:
         return isDark ? ModernColors.darkSurface : ModernColors.lightSurface;
       case DesktopSkinId.sunrise:
@@ -386,6 +439,9 @@ class DesktopSkinConfig {
 
   Color glassFillStrong(bool isDark) {
     switch (skinId) {
+      case DesktopSkinId.autoDaily:
+        final t = resolvedDaily.theme;
+        return t.glassTint.withOpacity(t.isDark ? 0.74 : 0.85);
       case DesktopSkinId.classic:
         return isDark ? ModernColors.darkSurface : ModernColors.lightSurface;
       case DesktopSkinId.sunrise:
@@ -407,6 +463,9 @@ class DesktopSkinConfig {
 
   Color glassFillSoft(bool isDark) {
     switch (skinId) {
+      case DesktopSkinId.autoDaily:
+        final t = resolvedDaily.theme;
+        return t.glassTint.withOpacity(t.isDark ? 0.42 : 0.52);
       case DesktopSkinId.classic:
         return isDark
             ? ModernColors.darkSurfaceSubtle
@@ -433,13 +492,18 @@ class DesktopSkinConfig {
       return isDark ? ModernColors.darkBorder : ModernColors.lightBorder;
     }
     if (isDark) {
-      return Colors.white.withOpacity(skinId == DesktopSkinId.sunset ? 0.22 : 0.18);
+      return Colors.white.withOpacity(
+        (skinId == DesktopSkinId.sunset || isAutoDaily) ? 0.22 : 0.18,
+      );
     }
     return Colors.white.withOpacity(skinId == DesktopSkinId.snow ? 0.88 : 0.78);
   }
 
   Color titlebarGlassFill(bool isDark) {
     switch (skinId) {
+      case DesktopSkinId.autoDaily:
+        final t = resolvedDaily.theme;
+        return t.glassTint.withOpacity(t.isDark ? 0.54 : 0.58);
       case DesktopSkinId.classic:
         return isDark
             ? ModernColors.darkTitlebarBg
@@ -516,6 +580,10 @@ class DesktopSkinConfig {
     double? dimOpacity,
     bool? darkGlass,
     DesktopHomeLayout? homeLayout,
+    String? autoPreviewThemeId,
+    int? autoShuffleOffset,
+    bool? showDoodleBanner,
+    DateTime? calendarDate,
   }) {
     return DesktopSkinConfig(
       skinId: skinId ?? this.skinId,
@@ -525,6 +593,10 @@ class DesktopSkinConfig {
       dimOpacity: dimOpacity ?? this.dimOpacity,
       darkGlass: darkGlass ?? this.darkGlass,
       homeLayout: homeLayout ?? this.homeLayout,
+      autoPreviewThemeId: autoPreviewThemeId ?? this.autoPreviewThemeId,
+      autoShuffleOffset: autoShuffleOffset ?? this.autoShuffleOffset,
+      showDoodleBanner: showDoodleBanner ?? this.showDoodleBanner,
+      calendarDate: calendarDate ?? this.calendarDate,
     );
   }
 }
@@ -536,11 +608,44 @@ class DesktopSkinController {
 
   final Rx<DesktopSkinConfig> config = const DesktopSkinConfig().obs;
   bool _loaded = false;
+  Timer? _midnightTimer;
+
+  static String _dateKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  static int _parseShuffleForDate(String raw, DateTime date) {
+    final parts = raw.trim().split(':');
+    if (parts.length != 2) return 0;
+    if (parts[0] != _dateKey(date)) return 0;
+    return int.tryParse(parts[1]) ?? 0;
+  }
 
   void ensureLoaded() {
     if (_loaded) return;
     _loaded = true;
     reloadFromStorage();
+    _ensureMidnightTimer();
+  }
+
+  void _ensureMidnightTimer() {
+    _midnightTimer?.cancel();
+    _midnightTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      final now = DesktopLunarCalendar.dateOnly(DateTime.now());
+      final prev = config.value.calendarDate;
+      if (prev == null ||
+          prev.year != now.year ||
+          prev.month != now.month ||
+          prev.day != now.day) {
+        final next = config.value.copyWith(
+          calendarDate: now,
+          autoShuffleOffset: 0,
+        );
+        config.value = next;
+        if (next.isAutoDaily) {
+          _syncHostThemeMode(next);
+        }
+      }
+    });
   }
 
   void reloadFromStorage() {
@@ -552,6 +657,7 @@ class DesktopSkinController {
       }
     }
 
+    final today = DesktopLunarCalendar.dateOnly(DateTime.now());
     final skinRaw = readOpt(kOptionDesktopSkinId);
     final colorRaw = readOpt(kOptionDesktopSkinCustomColor);
     final imgRaw = readOpt(kOptionDesktopSkinCustomImage);
@@ -559,10 +665,13 @@ class DesktopSkinController {
     final dimRaw = double.tryParse(readOpt(kOptionDesktopSkinDim));
     final darkGlassRaw = readOpt(kOptionDesktopSkinDarkGlass);
     final layoutRaw = readOpt(kOptionDesktopHomeLayout);
+    final autoPreviewRaw = readOpt(kOptionDesktopSkinAutoPreview).trim();
+    final autoShuffleRaw = readOpt(kOptionDesktopSkinAutoShuffle);
+    final showBannerRaw = readOpt(kOptionDesktopSkinShowBanner).trim();
 
     config.value = DesktopSkinConfig(
       skinId: skinRaw.isEmpty
-          ? DesktopSkinId.sunrise
+          ? DesktopSkinId.autoDaily
           : DesktopSkinConfig.parseSkinId(skinRaw),
       customColorHex: colorRaw.isEmpty ? '#0284C7' : colorRaw,
       customImagePath: imgRaw,
@@ -570,11 +679,18 @@ class DesktopSkinController {
       dimOpacity: (dimRaw ?? 0.16).clamp(0.0, 0.70),
       darkGlass: darkGlassRaw == 'Y',
       homeLayout: DesktopSkinConfig.parseHomeLayout(layoutRaw),
+      autoPreviewThemeId:
+          DesktopSeasonalThemes.findById(autoPreviewRaw)?.id ?? '',
+      autoShuffleOffset: _parseShuffleForDate(autoShuffleRaw, today),
+      showDoodleBanner: showBannerRaw != 'N',
+      calendarDate: today,
     );
   }
 
   @visibleForTesting
   void resetForTest([DesktopSkinConfig next = const DesktopSkinConfig()]) {
+    _midnightTimer?.cancel();
+    _midnightTimer = null;
     _loaded = true;
     config.value = next;
   }
@@ -582,6 +698,20 @@ class DesktopSkinController {
   Future<void> _saveOpt(String key, String value) async {
     try {
       await bind.mainSetLocalOption(key: key, value: value);
+    } catch (_) {}
+  }
+
+  Future<void> _syncHostThemeMode(DesktopSkinConfig next) async {
+    if (next.skinId == DesktopSkinId.classic) {
+      return;
+    }
+    try {
+      if (isOptionFixed(kCommConfKeyTheme)) {
+        return;
+      }
+      final targetDark = next.isDarkSurface(Brightness.light);
+      final targetMode = targetDark ? ThemeMode.dark : ThemeMode.light;
+      await MyTheme.changeDarkMode(targetMode);
     } catch (_) {}
   }
 
@@ -593,13 +723,91 @@ class DesktopSkinController {
       kOptionDesktopSkinId,
       DesktopSkinConfig.skinIdToStorage(id),
     );
-    if (syncThemeMode && id != DesktopSkinId.classic && !isOptionFixed(kCommConfKeyTheme)) {
-      final targetDark = next.isDarkSurface(Brightness.light);
-      final targetMode = targetDark ? ThemeMode.dark : ThemeMode.light;
-      try {
-        await MyTheme.changeDarkMode(targetMode);
-      } catch (_) {}
+    if (syncThemeMode) {
+      await _syncHostThemeMode(next);
     }
+  }
+
+  /// 启用或恢复为真正的「每日自动」（清除图鉴锁定与今日手动换图偏移）。
+  Future<void> enableLiveAutoDaily({bool syncThemeMode = true}) async {
+    ensureLoaded();
+    final today = config.value.calendarDate ??
+        DesktopLunarCalendar.dateOnly(DateTime.now());
+    final next = config.value.copyWith(
+      skinId: DesktopSkinId.autoDaily,
+      autoPreviewThemeId: '',
+      autoShuffleOffset: 0,
+      calendarDate: today,
+    );
+    config.value = next;
+    await _saveOpt(
+      kOptionDesktopSkinId,
+      DesktopSkinConfig.skinIdToStorage(DesktopSkinId.autoDaily),
+    );
+    await _saveOpt(kOptionDesktopSkinAutoPreview, '');
+    await _saveOpt(kOptionDesktopSkinAutoShuffle, '');
+    if (syncThemeMode) {
+      await _syncHostThemeMode(next);
+    }
+  }
+
+  /// 从节日/节气/平日图鉴中点击实时体验并启用指定主题。
+  Future<void> setAutoPreviewTheme(
+    String themeId, {
+    bool syncThemeMode = true,
+  }) async {
+    ensureLoaded();
+    if (DesktopSeasonalThemes.findById(themeId) == null) return;
+    final next = config.value.copyWith(
+      skinId: DesktopSkinId.autoDaily,
+      autoPreviewThemeId: themeId,
+      autoShuffleOffset: 0,
+    );
+    config.value = next;
+    await _saveOpt(
+      kOptionDesktopSkinId,
+      DesktopSkinConfig.skinIdToStorage(DesktopSkinId.autoDaily),
+    );
+    await _saveOpt(kOptionDesktopSkinAutoPreview, themeId);
+    await _saveOpt(kOptionDesktopSkinAutoShuffle, '');
+    if (syncThemeMode) {
+      await _syncHostThemeMode(next);
+    }
+  }
+
+  /// 手气不错：立即切换今日自动画廊到下一张皮肤（次日零点自动恢复当日日程）。
+  Future<void> shuffleDailySkin({bool syncThemeMode = true}) async {
+    ensureLoaded();
+    final today = config.value.calendarDate ??
+        DesktopLunarCalendar.dateOnly(DateTime.now());
+    final nextOffset = (config.value.autoShuffleOffset + 1) %
+        DesktopSeasonalThemes.dailyCurated.length;
+    final effectiveOffset = nextOffset == 0 ? 1 : nextOffset;
+    final next = config.value.copyWith(
+      skinId: DesktopSkinId.autoDaily,
+      autoPreviewThemeId: '',
+      autoShuffleOffset: effectiveOffset,
+      calendarDate: today,
+    );
+    config.value = next;
+    await _saveOpt(
+      kOptionDesktopSkinId,
+      DesktopSkinConfig.skinIdToStorage(DesktopSkinId.autoDaily),
+    );
+    await _saveOpt(kOptionDesktopSkinAutoPreview, '');
+    await _saveOpt(
+      kOptionDesktopSkinAutoShuffle,
+      '${_dateKey(today)}:$effectiveOffset',
+    );
+    if (syncThemeMode) {
+      await _syncHostThemeMode(next);
+    }
+  }
+
+  Future<void> setShowDoodleBanner(bool show) async {
+    ensureLoaded();
+    config.value = config.value.copyWith(showDoodleBanner: show);
+    await _saveOpt(kOptionDesktopSkinShowBanner, show ? 'Y' : 'N');
   }
 
   Future<void> setCustomColor(
@@ -822,6 +1030,12 @@ class DesktopSkinBackdrop extends StatelessWidget {
 
     Widget content;
     switch (config.skinId) {
+      case DesktopSkinId.autoDaily:
+        content = DesktopSeasonalBackdrop(
+          theme: config.resolvedDaily.theme,
+          blurRadius: effectiveBlur,
+        );
+        break;
       case DesktopSkinId.classic:
         return const SizedBox.shrink();
       case DesktopSkinId.auroraLight:
@@ -1174,8 +1388,13 @@ class _DesktopSkinTitlebarButtonState extends State<DesktopSkinTitlebarButton> {
           ? cfg.glassFillStrong(isDark)
           : (cfg.isGlassActive ? cfg.glassFill(isDark) : modern.surface);
 
+      final daily = cfg.isAutoDaily ? cfg.resolvedDaily : null;
+      final tooltipMsg = daily != null
+          ? '${daily.theme.name}（${daily.lunarBadge}）· ${daily.theme.poeticLine}'
+          : '外观皮肤与主页布局';
+
       return Tooltip(
-        message: '外观皮肤与主页布局',
+        message: tooltipMsg,
         child: InkWell(
           key: const ValueKey('desktop_skin_picker_btn'),
           borderRadius: BorderRadius.circular(999),
@@ -1198,7 +1417,9 @@ class _DesktopSkinTitlebarButtonState extends State<DesktopSkinTitlebarButton> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.palette_outlined,
+                  cfg.isAutoDaily
+                      ? Icons.auto_awesome_rounded
+                      : Icons.palette_outlined,
                   size: 13,
                   color: modern.accent,
                 ),
@@ -1220,17 +1441,244 @@ class _DesktopSkinTitlebarButtonState extends State<DesktopSkinTitlebarButton> {
   }
 }
 
-/// 皮肤工坊弹窗：内置 5 套云壳皮肤 + 经典纯净 + 自定义颜色 + 本地上传壁纸 + 布局切换
-Future<void> showDesktopSkinPickerDialog(BuildContext context) async {
+/// 首页 Google Doodle 风格「今日节令 / 节日主题」轻盈玻璃提示条。
+/// 仅在启用「每日自动」且未手动关闭提示条时展示，提供今日诗意主题、一键换图与直达节气图鉴。
+class DesktopDailyDoodleBanner extends StatelessWidget {
+  const DesktopDailyDoodleBanner({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    DesktopSkinController.instance.ensureLoaded();
+    return Obx(() {
+      final cfg = DesktopSkinController.instance.config.value;
+      if (!cfg.isAutoDaily || !cfg.showDoodleBanner) {
+        return const SizedBox.shrink();
+      }
+      final ctrl = DesktopSkinController.instance;
+      final daily = cfg.resolvedDaily;
+      final modern = ModernThemeExtension.of(context);
+      final isDark = cfg.isDarkSurface(Theme.of(context).brightness);
+      final tagLabel = daily.isManualPreview
+          ? '图鉴预览'
+          : daily.isShuffled
+              ? '今日手气'
+              : daily.theme.categoryTag;
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: DesktopGlassCard(
+          key: const ValueKey('desktop_daily_doodle_banner'),
+          borderRadius: 12,
+          soft: true,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            children: [
+              DesktopDoodleEmblem(
+                theme: daily.theme,
+                width: 48,
+                height: 28,
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: modern.accentSoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  tagLabel,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: modern.accent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                daily.theme.name,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: modern.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  daily.bannerMetaLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: modern.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (daily.isManualPreview || daily.isShuffled) ...[
+                _DoodleActionChip(
+                  icon: Icons.today_rounded,
+                  label: '回到今日',
+                  tooltip: '恢复按今天日期自动匹配皮肤',
+                  modern: modern,
+                  isDark: isDark,
+                  highlight: true,
+                  onTap: () => ctrl.enableLiveAutoDaily(),
+                ),
+                const SizedBox(width: 6),
+              ],
+              _DoodleActionChip(
+                key: const ValueKey('doodle_shuffle_btn'),
+                icon: Icons.shuffle_rounded,
+                label: '换一张',
+                tooltip: '换一张今日画廊皮肤',
+                modern: modern,
+                isDark: isDark,
+                onTap: () => ctrl.shuffleDailySkin(),
+              ),
+              const SizedBox(width: 6),
+              _DoodleActionChip(
+                key: const ValueKey('doodle_gallery_btn'),
+                icon: Icons.calendar_month_rounded,
+                label: '图鉴',
+                tooltip: '浏览全部传统节日与二十四节气皮肤',
+                modern: modern,
+                isDark: isDark,
+                onTap: () => showDesktopSkinPickerDialog(
+                  context,
+                  initialTab: DesktopSkinDialogTab.seasonal,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Tooltip(
+                message: '隐藏首页节令条（可在皮肤工坊重新开启）',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => ctrl.setShowDoodleBanner(false),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 14,
+                      color: modern.textTertiary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _DoodleActionChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final ModernThemeExtension modern;
+  final bool isDark;
+  final bool highlight;
+  final VoidCallback onTap;
+
+  const _DoodleActionChip({
+    Key? key,
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.modern,
+    required this.isDark,
+    this.highlight = false,
+    required this.onTap,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: highlight
+                ? modern.accentSoft
+                : (isDark
+                    ? Colors.white.withOpacity(0.08)
+                    : Colors.white.withOpacity(0.62)),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: highlight ? modern.accent : modern.borderStrong,
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 12,
+                color: highlight ? modern.accent : modern.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: highlight ? modern.accent : modern.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 皮肤工坊弹窗：每日自动（中国传统节日 / 二十四节气 / 精选西方节日 / 每日画廊）+ 云壳皮肤 + 自定义颜色/壁纸 + 主页布局
+Future<void> showDesktopSkinPickerDialog(
+  BuildContext context, {
+  DesktopSkinDialogTab? initialTab,
+}) async {
   DesktopSkinController.instance.ensureLoaded();
+  final resolvedTab = initialTab ??
+      (DesktopSkinController.instance.config.value.isAutoDaily
+          ? DesktopSkinDialogTab.seasonal
+          : DesktopSkinDialogTab.classicCustom);
   await showDialog<void>(
     context: context,
-    builder: (ctx) => const _DesktopSkinPickerDialog(),
+    builder: (ctx) => _DesktopSkinPickerDialog(initialTab: resolvedTab),
   );
 }
 
-class _DesktopSkinPickerDialog extends StatelessWidget {
-  const _DesktopSkinPickerDialog();
+class _DesktopSkinPickerDialog extends StatefulWidget {
+  final DesktopSkinDialogTab initialTab;
+
+  const _DesktopSkinPickerDialog({required this.initialTab});
+
+  @override
+  State<_DesktopSkinPickerDialog> createState() =>
+      _DesktopSkinPickerDialogState();
+}
+
+class _DesktopSkinPickerDialogState extends State<_DesktopSkinPickerDialog> {
+  late DesktopSkinDialogTab _activeTab;
+  SeasonalThemeCategory _activeCategory = SeasonalThemeCategory.chineseFestival;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeTab = widget.initialTab;
+    final cfg = DesktopSkinController.instance.config.value;
+    if (cfg.isAutoDaily) {
+      _activeCategory = cfg.resolvedDaily.theme.category;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1253,15 +1701,21 @@ class _DesktopSkinPickerDialog extends StatelessWidget {
           side: BorderSide(color: borderCol),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 620),
+          constraints: const BoxConstraints(maxWidth: 620, maxHeight: 650),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+                padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
                 child: Row(
                   children: [
-                    Icon(Icons.palette_rounded, size: 19, color: modern.accent),
+                    Icon(
+                      _activeTab == DesktopSkinDialogTab.seasonal
+                          ? Icons.auto_awesome_rounded
+                          : Icons.palette_rounded,
+                      size: 19,
+                      color: modern.accent,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       '外观皮肤与主页布局',
@@ -1272,6 +1726,41 @@ class _DesktopSkinPickerDialog extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: subtleBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: borderCol),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _DialogTabButton(
+                            key: const ValueKey('skin_tab_seasonal'),
+                            label: '每日自动 · 节日节气',
+                            selected:
+                                _activeTab == DesktopSkinDialogTab.seasonal,
+                            modern: modern,
+                            onTap: () => setState(
+                              () => _activeTab = DesktopSkinDialogTab.seasonal,
+                            ),
+                          ),
+                          _DialogTabButton(
+                            key: const ValueKey('skin_tab_classic'),
+                            label: '经典皮肤 · 自定义',
+                            selected: _activeTab ==
+                                DesktopSkinDialogTab.classicCustom,
+                            modern: modern,
+                            onTap: () => setState(
+                              () => _activeTab =
+                                  DesktopSkinDialogTab.classicCustom,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     IconButton(
                       icon: Icon(Icons.close_rounded,
                           size: 18, color: modern.textSecondary),
@@ -1283,19 +1772,336 @@ class _DesktopSkinPickerDialog extends StatelessWidget {
               Divider(height: 1, color: borderCol),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                  child: _activeTab == DesktopSkinDialogTab.seasonal
+                      ? _buildSeasonalTab(
+                          context,
+                          cfg: cfg,
+                          ctrl: ctrl,
+                          modern: modern,
+                          subtleBg: subtleBg,
+                          borderCol: borderCol,
+                        )
+                      : _buildClassicAndCustomTab(
+                          context,
+                          cfg: cfg,
+                          ctrl: ctrl,
+                          modern: modern,
+                          subtleBg: subtleBg,
+                          borderCol: borderCol,
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _buildSeasonalTab(
+    BuildContext context, {
+    required DesktopSkinConfig cfg,
+    required DesktopSkinController ctrl,
+    required ModernThemeExtension modern,
+    required Color subtleBg,
+    required Color borderCol,
+  }) {
+    final today = cfg.calendarDate ?? DesktopLunarCalendar.dateOnly(DateTime.now());
+    final liveToday = DesktopSeasonalThemes.resolveForDate(today);
+    final activeDaily = cfg.resolvedDaily;
+    final upcoming = DesktopLunarCalendar.findNextUpcomingEvent(
+      today,
+      resolveName: DesktopSeasonalThemes.nameOf,
+    );
+    final displayTheme = cfg.isAutoDaily ? activeDaily.theme : liveToday.theme;
+    final displayMeta = cfg.isAutoDaily ? activeDaily : liveToday;
+
+    final categories = const <(SeasonalThemeCategory, String)>[
+      (SeasonalThemeCategory.chineseFestival, '中国传统节日'),
+      (SeasonalThemeCategory.solarTerm, '二十四节气'),
+      (SeasonalThemeCategory.westernFestival, '精选西方节日'),
+      (SeasonalThemeCategory.dailyCurated, '平日画廊'),
+    ];
+    final items = DesktopSeasonalThemes.byCategory(_activeCategory);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 顶部今日自动主视觉预览卡
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            height: 118,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DesktopSeasonalBackdrop(theme: displayTheme, compact: true),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        Colors.black.withOpacity(displayTheme.isDark ? 0.56 : 0.42),
+                        Colors.black.withOpacity(displayTheme.isDark ? 0.28 : 0.16),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _sectionTitle('预设皮肤（云壳风格 + 经典纯净）', modern),
-                      const SizedBox(height: 10),
-                      GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: 4,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 1.48,
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.22),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.36),
+                              ),
+                            ),
+                            child: Text(
+                              cfg.isAutoDaily
+                                  ? (activeDaily.isManualPreview
+                                      ? '图鉴预览中 · ${displayTheme.categoryTag}'
+                                      : '每日自动已开启 · ${displayTheme.categoryTag}')
+                                  : '今日推荐 · ${liveToday.theme.categoryTag}',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          if (upcoming != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.28),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '预告：${upcoming.daysUntil} 天后 · ${upcoming.name}',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const Spacer(),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${displayTheme.name} · ${today.month}月${today.day}日 ${displayMeta.lunarBadge}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  displayTheme.poeticLine,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: Colors.white.withOpacity(0.90),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // 自动皮肤控制条
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: subtleBg,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: borderCol),
+          ),
+          child: Row(
+            children: [
+              ElevatedButton.icon(
+                key: const ValueKey('skin_enable_auto_btn'),
+                style: ElevatedButton.styleFrom(
+                  elevation: 0,
+                  backgroundColor: modern.accent,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  minimumSize: const Size(0, 32),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                icon: const Icon(Icons.auto_awesome_rounded, size: 14),
+                label: Text(
+                  !cfg.isAutoDaily
+                      ? '启用每日自动'
+                      : (activeDaily.isManualPreview || activeDaily.isShuffled)
+                          ? '恢复今日自动'
+                          : '已同步今日',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                onPressed: () => ctrl.enableLiveAutoDaily(),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: modern.textPrimary,
+                  side: BorderSide(color: borderCol),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  minimumSize: const Size(0, 32),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                icon: Icon(Icons.shuffle_rounded,
+                    size: 14, color: modern.accent),
+                label: const Text('手气换一张', style: TextStyle(fontSize: 12)),
+                onPressed: () => ctrl.shuffleDailySkin(),
+              ),
+              const Spacer(),
+              Text(
+                '首页节令条',
+                style: TextStyle(fontSize: 12, color: modern.textSecondary),
+              ),
+              const SizedBox(width: 4),
+              Transform.scale(
+                scale: 0.78,
+                alignment: Alignment.centerRight,
+                child: Switch(
+                  value: cfg.showDoodleBanner,
+                  activeColor: Colors.white,
+                  activeTrackColor: modern.accent,
+                  inactiveThumbColor: Colors.white,
+                  inactiveTrackColor: borderCol,
+                  onChanged: (v) => ctrl.setShowDoodleBanner(v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            _sectionTitle('节日与二十四节气图鉴（点击可立即试看或固定使用）', modern),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: categories.map((entry) {
+            final selected = _activeCategory == entry.$1;
+            final count = DesktopSeasonalThemes.byCategory(entry.$1).length;
+            return InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => setState(() => _activeCategory = entry.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: selected ? modern.accentSoft : subtleBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: selected ? modern.accent : borderCol,
+                    width: selected ? 1.5 : 1,
+                  ),
+                ),
+                child: Text(
+                  '${entry.$2} ($count)',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? modern.accent : modern.textPrimary,
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: items.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: 9,
+            crossAxisSpacing: 9,
+            childAspectRatio: 1.46,
+          ),
+          itemBuilder: (context, index) {
+            final theme = items[index];
+            final isSelected =
+                cfg.isAutoDaily && activeDaily.theme.id == theme.id;
+            return _SeasonalGalleryTile(
+              theme: theme,
+              selected: isSelected,
+              modern: modern,
+              borderCol: borderCol,
+              onTap: () => ctrl.setAutoPreviewTheme(theme.id),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildClassicAndCustomTab(
+    BuildContext context, {
+    required DesktopSkinConfig cfg,
+    required DesktopSkinController ctrl,
+    required ModernThemeExtension modern,
+    required Color subtleBg,
+    required Color borderCol,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle('预设皮肤（云壳风格 + 经典纯净）', modern),
+        const SizedBox(height: 10),
+        GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 4,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.48,
                         children: [
                           _SkinGridTile(
                             id: DesktopSkinId.sunrise,
@@ -1685,14 +2491,7 @@ class _DesktopSkinPickerDialog extends StatelessWidget {
                         ],
                       ),
                     ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    });
+                  );
   }
 
   Widget _sectionTitle(String title, ModernThemeExtension modern) {
@@ -1702,6 +2501,120 @@ class _DesktopSkinPickerDialog extends StatelessWidget {
         fontSize: 12.5,
         fontWeight: FontWeight.w600,
         color: modern.textSecondary,
+      ),
+    );
+  }
+}
+
+class _DialogTabButton extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final ModernThemeExtension modern;
+  final VoidCallback onTap;
+
+  const _DialogTabButton({
+    Key? key,
+    required this.label,
+    required this.selected,
+    required this.modern,
+    required this.onTap,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(7),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? modern.accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? Colors.white : modern.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SeasonalGalleryTile extends StatelessWidget {
+  final DesktopSeasonalTheme theme;
+  final bool selected;
+  final ModernThemeExtension modern;
+  final Color borderCol;
+  final VoidCallback onTap;
+
+  const _SeasonalGalleryTile({
+    required this.theme,
+    required this.selected,
+    required this.modern,
+    required this.borderCol,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: '${theme.name} · ${theme.poeticLine}',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(11),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: selected ? modern.accent : borderCol,
+              width: selected ? 2 : 1,
+            ),
+            color: selected ? modern.accentSoft : Colors.transparent,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(7),
+                  child: DesktopSeasonalBackdrop(
+                    theme: theme,
+                    compact: true,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                theme.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: modern.textPrimary,
+                ),
+              ),
+              Text(
+                theme.subtitle.split('·').last.trim(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: modern.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -343,6 +343,7 @@ class _DesktopHomeOverviewState extends State<DesktopHomeOverview> {
             children: [
               connectBar,
               if (warningWidget != null) warningWidget,
+              if (!isTightHeight) const DesktopDailyDoodleBanner(),
               const SizedBox(height: 12),
               if (isTightHeight)
                 body

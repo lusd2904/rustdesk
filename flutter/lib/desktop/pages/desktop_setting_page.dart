@@ -537,6 +537,7 @@ class _GeneralState extends State<_General> {
       final ctrl = DesktopSkinController.instance;
       final modern = ModernThemeExtension.of(context);
       final quickSkins = const <(DesktopSkinId, String)>[
+        (DesktopSkinId.autoDaily, '每日自动（节日·节气）'),
         (DesktopSkinId.sunrise, '晨曦日出'),
         (DesktopSkinId.sunset, '暮色夕阳'),
         (DesktopSkinId.snow, '凛冬雪景'),
@@ -574,7 +575,9 @@ class _GeneralState extends State<_General> {
                     final selected = cfg.skinId == entry.$1;
                     return InkWell(
                       borderRadius: BorderRadius.circular(999),
-                      onTap: () => ctrl.setSkin(entry.$1),
+                      onTap: () => entry.$1 == DesktopSkinId.autoDaily
+                          ? ctrl.enableLiveAutoDaily()
+                          : ctrl.setSkin(entry.$1),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 120),
                         padding: const EdgeInsets.symmetric(
@@ -616,11 +619,11 @@ class _GeneralState extends State<_General> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: const [
-                          Icon(Icons.palette_outlined,
+                          Icon(Icons.auto_awesome_outlined,
                               size: 13, color: Colors.white),
                           SizedBox(width: 5),
                           Text(
-                            '自定义颜色 / 上传图片…',
+                            '节日节气图鉴 / 自定义…',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
