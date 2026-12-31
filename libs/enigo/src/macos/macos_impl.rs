@@ -40,6 +40,8 @@ const KEYBOARD_ERROR_LOG_INTERVAL: std::time::Duration = std::time::Duration::fr
 
 const MOUSE_EVENT_BUTTON_NUMBER_BACK: i64 = 3;
 const MOUSE_EVENT_BUTTON_NUMBER_FORWARD: i64 = 4;
+const RECENT_INPUT_WINDOW: std::time::Duration = std::time::Duration::from_millis(250);
+const DOUBLE_CLICK_MAX_DISTANCE: i32 = 5;
 
 /// The event source user data value of cgevent.
 pub const ENIGO_INPUT_EXTRA_VALUE: i64 = 100;
@@ -111,7 +113,13 @@ pub struct Enigo {
     event_source: Option<CGEventSource>,
     double_click_interval: u32,
     last_click_time: Option<std::time::Instant>,
+    last_click_pos: Option<(i32, i32)>,
+    last_click_button: Option<MouseButton>,
     multiple_click: i64,
+    last_move: Option<((i32, i32), std::time::Instant)>,
+    last_down: Option<((i32, i32), std::time::Instant)>,
+    pressed_buttons_mask: usize,
+    last_button_change: Option<std::time::Instant>,
     ignore_flags: bool,
     flags: CGEventFlags,
     char_to_vkey_map: Map<String, Map<char, CGKeyCode>>,
@@ -192,6 +200,12 @@ impl Default for Enigo {
             double_click_interval,
             multiple_click: 1,
             last_click_time: None,
+            last_click_pos: None,
+            last_click_button: None,
+            last_move: None,
+            last_down: None,
+            pressed_buttons_mask: 0,
+            last_button_change: None,
             ignore_flags: false,
             flags: CGEventFlags::CGEventFlagNull,
             char_to_vkey_map: Default::default(),
@@ -262,17 +276,7 @@ impl MouseControllable for Enigo {
     }
 
     fn mouse_down(&mut self, button: MouseButton) -> crate::ResultType {
-        let now = std::time::Instant::now();
-        if let Some(t) = self.last_click_time {
-            if t.elapsed().as_millis() as u32 <= self.double_click_interval {
-                self.multiple_click += 1;
-            } else {
-                self.multiple_click = 1;
-            }
-        }
-        self.last_click_time = Some(now);
-        let (current_x, current_y) = Self::mouse_location();
-        let (button, event_type, btn_value) = match button {
+        let (cg_button, event_type, btn_value) = match button {
             MouseButton::Left => (CGMouseButton::Left, CGEventType::LeftMouseDown, None),
             MouseButton::Middle => (CGMouseButton::Center, CGEventType::OtherMouseDown, None),
             MouseButton::Right => (CGMouseButton::Right, CGEventType::RightMouseDown, None),
@@ -291,18 +295,39 @@ impl MouseControllable for Enigo {
                 return Ok(());
             }
         };
-        let dest = CGPoint::new(current_x as f64, current_y as f64);
+        let now = std::time::Instant::now();
+        let (current_x, current_y) = resolve_click_position(
+            self.last_move,
+            self.last_down,
+            now,
+            self.current_mouse_location(),
+            false,
+        );
+        self.multiple_click = next_click_count(
+            self.last_click_time,
+            self.last_click_pos,
+            self.last_click_button,
+            self.multiple_click,
+            now,
+            (current_x, current_y),
+            button,
+            self.double_click_interval,
+        );
+        self.last_click_time = Some(now);
+        self.last_click_pos = Some((current_x, current_y));
+        self.last_click_button = Some(button);
+        self.last_down = Some(((current_x, current_y), now));
+        self.pressed_buttons_mask |= button_mask(button);
+        self.last_button_change = Some(now);
         if let Some(src) = self.event_source.as_ref() {
-            if let Ok(event) = CGEvent::new_mouse_event(src.clone(), event_type, dest, button) {
-                if self.multiple_click > 1 {
-                    event.set_integer_value_field(
-                        EventField::MOUSE_EVENT_CLICK_STATE,
-                        self.multiple_click,
-                    );
-                }
-                if let Some(v) = btn_value {
-                    event.set_integer_value_field(EventField::MOUSE_EVENT_BUTTON_NUMBER, v);
-                }
+            if let Ok(event) = build_mouse_button_event(
+                src,
+                event_type,
+                (current_x, current_y),
+                cg_button,
+                self.multiple_click,
+                btn_value,
+            ) {
                 self.post(event, None);
             }
         }
@@ -310,8 +335,7 @@ impl MouseControllable for Enigo {
     }
 
     fn mouse_up(&mut self, button: MouseButton) {
-        let (current_x, current_y) = Self::mouse_location();
-        let (button, event_type, btn_value) = match button {
+        let (cg_button, event_type, btn_value) = match button {
             MouseButton::Left => (CGMouseButton::Left, CGEventType::LeftMouseUp, None),
             MouseButton::Middle => (CGMouseButton::Center, CGEventType::OtherMouseUp, None),
             MouseButton::Right => (CGMouseButton::Right, CGEventType::RightMouseUp, None),
@@ -330,18 +354,26 @@ impl MouseControllable for Enigo {
                 return;
             }
         };
-        let dest = CGPoint::new(current_x as f64, current_y as f64);
+        let now = std::time::Instant::now();
+        let (current_x, current_y) = resolve_click_position(
+            self.last_move,
+            self.last_down,
+            now,
+            self.current_mouse_location(),
+            true,
+        );
+        self.pressed_buttons_mask &= !button_mask(button);
+        self.last_button_change = Some(now);
+        self.last_down = None;
         if let Some(src) = self.event_source.as_ref() {
-            if let Ok(event) = CGEvent::new_mouse_event(src.clone(), event_type, dest, button) {
-                if self.multiple_click > 1 {
-                    event.set_integer_value_field(
-                        EventField::MOUSE_EVENT_CLICK_STATE,
-                        self.multiple_click,
-                    );
-                }
-                if let Some(v) = btn_value {
-                    event.set_integer_value_field(EventField::MOUSE_EVENT_BUTTON_NUMBER, v);
-                }
+            if let Ok(event) = build_mouse_button_event(
+                src,
+                event_type,
+                (current_x, current_y),
+                cg_button,
+                self.multiple_click,
+                btn_value,
+            ) {
                 self.post(event, None);
             }
         }
@@ -549,7 +581,14 @@ impl Enigo {
     /// (MOUSE_EVENT_DELTA_X/Y) directly from CGEvent to calculate movementX/Y.
     /// Without setting these fields, the browser sees zero movement.
     fn mouse_move_to_impl(&mut self, x: i32, y: i32, delta: Option<(i32, i32)>) {
-        let pressed = Self::pressed_buttons();
+        let now = std::time::Instant::now();
+        self.last_move = Some(((x, y), now));
+        let pressed = effective_pressed_buttons(
+            self.pressed_buttons_mask,
+            self.last_button_change,
+            now,
+            Self::pressed_buttons(),
+        );
 
         // Determine event type and corresponding mouse button based on pressed buttons.
         // The CGMouseButton must match the event type for drag events.
@@ -577,6 +616,16 @@ impl Enigo {
                 self.post(event, None);
             }
         }
+    }
+
+    fn current_mouse_location(&self) -> (i32, i32) {
+        if let Some(src) = self.event_source.as_ref() {
+            if let Ok(event) = CGEvent::new(src.clone()) {
+                let pt = event.location();
+                return (pt.x.round() as i32, pt.y.round() as i32);
+            }
+        }
+        Self::mouse_location()
     }
 
     /// Fetches the `(width, height)` in pixels of the main display
@@ -917,3 +966,275 @@ fn get_map(name: &str, layout: *const u8) -> Map<char, CGKeyCode> {
     map
 }
 unsafe impl Send for Enigo {}
+
+#[inline]
+fn button_mask(button: MouseButton) -> usize {
+    match button {
+        MouseButton::Left => 1,
+        MouseButton::Right => 2,
+        MouseButton::Middle => 4,
+        _ => 0,
+    }
+}
+
+#[inline]
+fn effective_pressed_buttons(
+    local_mask: usize,
+    last_button_change: Option<std::time::Instant>,
+    now: std::time::Instant,
+    system_mask: usize,
+) -> usize {
+    if let Some(t) = last_button_change {
+        if now.saturating_duration_since(t) <= RECENT_INPUT_WINDOW {
+            return local_mask;
+        }
+    }
+    local_mask | system_mask
+}
+
+#[inline]
+fn resolve_click_position(
+    last_move: Option<((i32, i32), std::time::Instant)>,
+    last_down: Option<((i32, i32), std::time::Instant)>,
+    now: std::time::Instant,
+    system_pos: (i32, i32),
+    is_up: bool,
+) -> (i32, i32) {
+    let recent_move =
+        last_move.filter(|(_, t)| now.saturating_duration_since(*t) <= RECENT_INPUT_WINDOW);
+    if is_up {
+        if let Some((move_pos, move_time)) = recent_move {
+            let moved_after_down = last_down
+                .map(|(_, down_time)| move_time > down_time)
+                .unwrap_or(true);
+            if moved_after_down {
+                return move_pos;
+            }
+        }
+        if let Some((down_pos, down_time)) = last_down {
+            if now.saturating_duration_since(down_time) <= RECENT_INPUT_WINDOW {
+                return down_pos;
+            }
+        }
+        return system_pos;
+    }
+    if let Some((move_pos, _)) = recent_move {
+        return move_pos;
+    }
+    system_pos
+}
+
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn next_click_count(
+    last_click_time: Option<std::time::Instant>,
+    last_click_pos: Option<(i32, i32)>,
+    last_click_button: Option<MouseButton>,
+    current_click_count: i64,
+    now: std::time::Instant,
+    pos: (i32, i32),
+    button: MouseButton,
+    double_click_interval_ms: u32,
+) -> i64 {
+    if last_click_button != Some(button) {
+        return 1;
+    }
+    let within_interval = last_click_time
+        .map(|t| now.saturating_duration_since(t).as_millis() <= double_click_interval_ms as u128)
+        .unwrap_or(false);
+    if !within_interval {
+        return 1;
+    }
+    let within_distance = last_click_pos
+        .map(|(lx, ly)| {
+            (pos.0 - lx).abs() <= DOUBLE_CLICK_MAX_DISTANCE
+                && (pos.1 - ly).abs() <= DOUBLE_CLICK_MAX_DISTANCE
+        })
+        .unwrap_or(false);
+    if within_distance {
+        current_click_count.saturating_add(1)
+    } else {
+        1
+    }
+}
+
+fn build_mouse_button_event(
+    src: &CGEventSource,
+    event_type: CGEventType,
+    pos: (i32, i32),
+    cg_button: CGMouseButton,
+    click_state: i64,
+    btn_value: Option<i64>,
+) -> Result<CGEvent, ()> {
+    let dest = CGPoint::new(pos.0 as f64, pos.1 as f64);
+    let event = CGEvent::new_mouse_event(src.clone(), event_type, dest, cg_button)?;
+    event.set_integer_value_field(EventField::MOUSE_EVENT_CLICK_STATE, click_state);
+    if let Some(v) = btn_value {
+        event.set_integer_value_field(EventField::MOUSE_EVENT_BUTTON_NUMBER, v);
+    }
+    Ok(event)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn resolve_click_position_uses_recent_move_and_locks_click_up() {
+        let t0 = Instant::now();
+        let t1 = t0 + Duration::from_millis(1);
+        let t2 = t0 + Duration::from_millis(2);
+        let stale_sys = (10, 10);
+
+        // Immediately after move(300, 400), mouse_down must not fall back to stale NSEvent location.
+        let down_pos =
+            resolve_click_position(Some(((300, 400), t0)), None, t1, stale_sys, false);
+        assert_eq!(down_pos, (300, 400));
+
+        // mouse_up without intervening drag stays locked to down_pos.
+        let up_pos = resolve_click_position(
+            Some(((300, 400), t0)),
+            Some(((300, 400), t1)),
+            t2,
+            stale_sys,
+            true,
+        );
+        assert_eq!(up_pos, (300, 400));
+
+        // mouse_up after a drag move uses the latest drag coordinate.
+        let t_drag = t1 + Duration::from_millis(20);
+        let drag_up_pos = resolve_click_position(
+            Some(((520, 440), t_drag)),
+            Some(((300, 400), t1)),
+            t_drag + Duration::from_millis(1),
+            stale_sys,
+            true,
+        );
+        assert_eq!(drag_up_pos, (520, 440));
+
+        // Expired move falls back to system cursor position.
+        let expired = t0 + RECENT_INPUT_WINDOW + Duration::from_millis(50);
+        let fallback_pos =
+            resolve_click_position(Some(((300, 400), t0)), None, expired, stale_sys, false);
+        assert_eq!(fallback_pos, stale_sys);
+    }
+
+    #[test]
+    fn next_click_count_requires_same_button_interval_and_distance() {
+        let t0 = Instant::now();
+        let t1 = t0 + Duration::from_millis(120);
+
+        // Rapid second click at the same target -> double click.
+        assert_eq!(
+            next_click_count(
+                Some(t0),
+                Some((200, 200)),
+                Some(MouseButton::Left),
+                1,
+                t1,
+                (203, 198),
+                MouseButton::Left,
+                500,
+            ),
+            2
+        );
+
+        // Rapid second click on a different target (> 5pt away) -> resets to single click.
+        assert_eq!(
+            next_click_count(
+                Some(t0),
+                Some((200, 200)),
+                Some(MouseButton::Left),
+                1,
+                t1,
+                (260, 200),
+                MouseButton::Left,
+                500,
+            ),
+            1
+        );
+
+        // Different mouse button -> resets to single click.
+        assert_eq!(
+            next_click_count(
+                Some(t0),
+                Some((200, 200)),
+                Some(MouseButton::Left),
+                1,
+                t1,
+                (200, 200),
+                MouseButton::Right,
+                500,
+            ),
+            1
+        );
+
+        // Interval exceeded -> resets to single click.
+        let t_late = t0 + Duration::from_millis(600);
+        assert_eq!(
+            next_click_count(
+                Some(t0),
+                Some((200, 200)),
+                Some(MouseButton::Left),
+                2,
+                t_late,
+                (200, 200),
+                MouseButton::Left,
+                500,
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn effective_pressed_buttons_avoids_down_and_up_async_lag() {
+        let t0 = Instant::now();
+        let t1 = t0 + Duration::from_millis(5);
+        // Right after mouse_down(Left), trust local mask even if NSEvent still reports 0.
+        assert_eq!(effective_pressed_buttons(1, Some(t0), t1, 0), 1);
+        // Right after mouse_up(Left), trust local mask (0) even if NSEvent still reports 1.
+        assert_eq!(effective_pressed_buttons(0, Some(t0), t1, 1), 0);
+        // After window expires, combine with physical system button mask.
+        let t_expired = t0 + RECENT_INPUT_WINDOW + Duration::from_millis(20);
+        assert_eq!(effective_pressed_buttons(0, Some(t0), t_expired, 1), 1);
+    }
+
+    #[test]
+    fn build_mouse_button_event_sets_matching_click_state_without_posting() {
+        let src = CGEventSource::new(CGEventSourceStateID::CombinedSessionState)
+            .expect("CGEventSource");
+        // Verify constructed CGEvent objects directly without CGEventPost (never moves user mouse).
+        let down = build_mouse_button_event(
+            &src,
+            CGEventType::LeftMouseDown,
+            (320, 240),
+            CGMouseButton::Left,
+            1,
+            None,
+        )
+        .expect("down event");
+        let up = build_mouse_button_event(
+            &src,
+            CGEventType::LeftMouseUp,
+            (320, 240),
+            CGMouseButton::Left,
+            1,
+            None,
+        )
+        .expect("up event");
+        assert_eq!(down.location().x as i32, 320);
+        assert_eq!(down.location().y as i32, 240);
+        assert_eq!(up.location().x as i32, 320);
+        assert_eq!(up.location().y as i32, 240);
+        assert_eq!(
+            down.get_integer_value_field(EventField::MOUSE_EVENT_CLICK_STATE),
+            1
+        );
+        // macOS defaults LeftMouseUp clickState to 0 unless explicitly set; must match down (= 1).
+        assert_eq!(
+            up.get_integer_value_field(EventField::MOUSE_EVENT_CLICK_STATE),
+            1
+        );
+    }
+}
