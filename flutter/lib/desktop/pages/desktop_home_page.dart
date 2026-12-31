@@ -13,6 +13,7 @@ import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
+import 'package:flutter_hbb/desktop/widgets/desktop_home_overview.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -69,6 +70,23 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     super.build(context);
     final modern = ModernThemeExtension.of(context);
     final isIncomingOnly = bind.isIncomingOnly();
+    final isOutgoingOnly = bind.isOutgoingOnly();
+    if (!isIncomingOnly && !isOutgoingOnly) {
+      return _buildBlock(
+        child: DesktopHomeOverview(
+          warningBannerBuilder: (ctx) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                buildPresetPasswordWarning(),
+                Obx(() => buildHelpCards(stateGlobal.updateUrl.value)),
+              ],
+            );
+          },
+        ),
+      );
+    }
     return _buildBlock(
         child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,

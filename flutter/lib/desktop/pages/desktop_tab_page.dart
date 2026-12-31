@@ -3,6 +3,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
+import 'package:flutter_hbb/desktop/theme/desktop_skin.dart';
 import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -92,19 +93,26 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
 
   @override
   Widget build(BuildContext context) {
-    final modern = ModernThemeExtension.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    DesktopSkinController.instance.ensureLoaded();
     final canSwitchTheme = !isOptionFixed(kCommConfKeyTheme);
     final showSettings = !bind.isIncomingOnly() && !bind.isDisableSettings();
-    final tabWidget = Container(
-        child: Scaffold(
-            backgroundColor: modern.canvasBg,
+    final tabWidget = DesktopSkinScope(
+      child: Builder(
+        builder: (skinCtx) => Obx(() {
+          final cfg = DesktopSkinController.instance.config.value;
+          final isDark = Theme.of(skinCtx).brightness == Brightness.dark;
+          final modern = ModernThemeExtension.of(skinCtx);
+          return Scaffold(
+            backgroundColor:
+                cfg.isGlassActive ? Colors.transparent : modern.canvasBg,
             body: DesktopTab(
               controller: tabController,
               tail: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (canSwitchTheme)
+                  if (canSwitchTheme && !bind.isIncomingOnly())
+                    const DesktopSkinTitlebarButton(),
+                  if (canSwitchTheme && !cfg.isGlassActive)
                     ActionIcon(
                       message: isDark ? 'Light' : 'Dark',
                       icon: isDark
@@ -127,7 +135,11 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
                   ),
                 ],
               ),
-            )));
+            ),
+          );
+        }),
+      ),
+    );
     return isMacOS || kUseCompatibleUiMode
         ? tabWidget
         : Obx(

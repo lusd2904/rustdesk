@@ -73,12 +73,14 @@ class _PeersView extends StatefulWidget {
   final PeerFilter? peerFilter;
   final PeerCardBuilder peerCardBuilder;
   final PeerTabIndex peerTabIndex;
+  final bool embeddedOverview;
 
   const _PeersView(
       {required this.peers,
       required this.peerCardBuilder,
       required this.peerTabIndex,
       this.peerFilter,
+      this.embeddedOverview = false,
       Key? key})
       : super(key: key);
 
@@ -189,6 +191,9 @@ class _PeersViewState extends State<_PeersView>
         if (peers.peers.isEmpty) {
           gFFI.peerTabModel.setCurrentTabCachedPeers([]);
           final modern = ModernThemeExtension.of(context);
+          if (widget.embeddedOverview) {
+            return _buildOverviewEmpty(context, modern);
+          }
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -220,6 +225,100 @@ class _PeersViewState extends State<_PeersView>
           return _buildPeersView(peers);
         }
       }),
+    );
+  }
+
+  Widget _buildOverviewEmpty(
+      BuildContext context, ModernThemeExtension modern) {
+    final String title;
+    final String subtitle;
+    final IconData icon;
+    switch (widget.peerTabIndex) {
+      case PeerTabIndex.fav:
+        title = '暂无收藏设备';
+        subtitle = '点击右上角「+ 预存设备」直接保存家里电脑，下次一点即连';
+        icon = Icons.star_outline_rounded;
+        break;
+      case PeerTabIndex.lan:
+        title = '暂未发现局域网设备';
+        subtitle = '确认其他电脑已开启 RustDesk 且在同一 Wi-Fi，可点「扫描局域网」刷新';
+        icon = Icons.wifi_find_rounded;
+        break;
+      default:
+        title = '暂无主动远控记录';
+        subtitle = '手机或家里电脑随时可直接连入本机；主动连过的设备会自动展示在这里';
+        icon = Icons.devices_other_rounded;
+        break;
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 430;
+        final badge = Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: modern.accentSoft,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 19, color: modern.accent),
+        );
+
+        final textBlock = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment:
+              narrow ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              textAlign: narrow ? TextAlign.center : TextAlign.start,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: modern.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              textAlign: narrow ? TextAlign.center : TextAlign.start,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: modern.textSecondary,
+              ),
+            ),
+          ],
+        );
+
+        return Center(
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            decoration: BoxDecoration(
+              color: modern.surfaceSubtle,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: modern.borderStrong, width: 1),
+            ),
+            child: narrow
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      badge,
+                      const SizedBox(height: 10),
+                      textBlock,
+                    ],
+                  )
+                : Row(
+                    children: [
+                      badge,
+                      const SizedBox(width: 12),
+                      Expanded(child: textBlock),
+                    ],
+                  ),
+          ),
+        );
+      },
     );
   }
 
@@ -427,12 +526,14 @@ abstract class BasePeersView extends StatelessWidget {
   final PeerTabIndex peerTabIndex;
   final PeerFilter? peerFilter;
   final PeerCardBuilder peerCardBuilder;
+  final bool embeddedOverview;
 
   const BasePeersView({
     Key? key,
     required this.peerTabIndex,
     this.peerFilter,
     required this.peerCardBuilder,
+    this.embeddedOverview = false,
   }) : super(key: key);
 
   @override
@@ -459,16 +560,21 @@ abstract class BasePeersView extends StatelessWidget {
         peers: peers,
         peerFilter: peerFilter,
         peerCardBuilder: peerCardBuilder,
-        peerTabIndex: peerTabIndex);
+        peerTabIndex: peerTabIndex,
+        embeddedOverview: embeddedOverview);
   }
 }
 
 class RecentPeersView extends BasePeersView {
   RecentPeersView(
-      {Key? key, EdgeInsets? menuPadding, ScrollController? scrollController})
+      {Key? key,
+      EdgeInsets? menuPadding,
+      ScrollController? scrollController,
+      bool embeddedOverview = false})
       : super(
           key: key,
           peerTabIndex: PeerTabIndex.recent,
+          embeddedOverview: embeddedOverview,
           peerCardBuilder: (Peer peer) => RecentPeerCard(
             peer: peer,
             menuPadding: menuPadding,
@@ -485,10 +591,14 @@ class RecentPeersView extends BasePeersView {
 
 class FavoritePeersView extends BasePeersView {
   FavoritePeersView(
-      {Key? key, EdgeInsets? menuPadding, ScrollController? scrollController})
+      {Key? key,
+      EdgeInsets? menuPadding,
+      ScrollController? scrollController,
+      bool embeddedOverview = false})
       : super(
           key: key,
           peerTabIndex: PeerTabIndex.fav,
+          embeddedOverview: embeddedOverview,
           peerCardBuilder: (Peer peer) => FavoritePeerCard(
             peer: peer,
             menuPadding: menuPadding,
@@ -505,10 +615,14 @@ class FavoritePeersView extends BasePeersView {
 
 class DiscoveredPeersView extends BasePeersView {
   DiscoveredPeersView(
-      {Key? key, EdgeInsets? menuPadding, ScrollController? scrollController})
+      {Key? key,
+      EdgeInsets? menuPadding,
+      ScrollController? scrollController,
+      bool embeddedOverview = false})
       : super(
           key: key,
           peerTabIndex: PeerTabIndex.lan,
+          embeddedOverview: embeddedOverview,
           peerCardBuilder: (Peer peer) => DiscoveredPeerCard(
             peer: peer,
             menuPadding: menuPadding,

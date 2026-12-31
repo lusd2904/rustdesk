@@ -28,7 +28,16 @@ import '../../common.dart';
 import '../../models/platform_model.dart';
 
 class PeerTabPage extends StatefulWidget {
-  const PeerTabPage({Key? key}) : super(key: key);
+  final bool embeddedOverview;
+  final VoidCallback? onAddFavorite;
+  final VoidCallback? onScanLan;
+
+  const PeerTabPage({
+    Key? key,
+    this.embeddedOverview = false,
+    this.onAddFavorite,
+    this.onScanLan,
+  }) : super(key: key);
   @override
   State<PeerTabPage> createState() => _PeerTabPageState();
 }
@@ -45,15 +54,18 @@ EdgeInsets? _menuPadding() {
 
 class _PeerTabPageState extends State<PeerTabPage>
     with SingleTickerProviderStateMixin {
-  final List<_TabEntry> entries = [
+  late final List<_TabEntry> entries = [
     _TabEntry(RecentPeersView(
       menuPadding: _menuPadding(),
+      embeddedOverview: widget.embeddedOverview,
     )),
     _TabEntry(FavoritePeersView(
       menuPadding: _menuPadding(),
+      embeddedOverview: widget.embeddedOverview,
     )),
     _TabEntry(DiscoveredPeersView(
       menuPadding: _menuPadding(),
+      embeddedOverview: widget.embeddedOverview,
     )),
     _TabEntry(
         AddressBook(
@@ -100,6 +112,63 @@ class _PeerTabPageState extends State<PeerTabPage>
     }
   }
 
+  List<int> _displayTabIndexes(PeerTabModel model) {
+    final base = model.visibleEnabledOrderedIndexs;
+    if (!widget.embeddedOverview) return base;
+    // 未登录企业 API 账号且用户未手动改过标签显示时，默认隐藏空的「地址簿 / 可访问的设备」
+    final hasCustomVisible =
+        bind.getLocalFlutterOption(k: kOptionPeerTabVisible).isNotEmpty;
+    if (!gFFI.userModel.isLogin && !hasCustomVisible) {
+      final personal = base
+          .where((i) =>
+              i == PeerTabIndex.recent.index ||
+              i == PeerTabIndex.fav.index ||
+              i == PeerTabIndex.lan.index)
+          .toList();
+      if (personal.isNotEmpty) return personal;
+    }
+    return base;
+  }
+
+  Widget _overviewSoftBtn({
+    required BuildContext context,
+    required String label,
+    required VoidCallback onTap,
+    IconData? icon,
+  }) {
+    final modern = ModernThemeExtension.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Container(
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: modern.surfaceHover,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: modern.borderStrong, width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 13, color: modern.accent),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: modern.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = Provider.of<PeerTabModel>(context);
@@ -114,14 +183,17 @@ class _PeerTabPageState extends State<PeerTabPage>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Obx(() => Container(
-              height: isModernDesktop ? 40 : 32,
-              decoration: isModernDesktop && !modern.isDark
-                  ? BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: modern.border, width: 1),
-                      ),
-                    )
-                  : null,
+              height: widget.embeddedOverview
+                  ? 36
+                  : (isModernDesktop ? 40 : 32),
+              decoration:
+                  isModernDesktop && !modern.isDark && !widget.embeddedOverview
+                      ? BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: modern.border, width: 1),
+                          ),
+                        )
+                      : null,
               padding: stateGlobal.isPortrait.isTrue
                   ? const EdgeInsets.symmetric(horizontal: 2)
                   : null,
@@ -131,7 +203,24 @@ class _PeerTabPageState extends State<PeerTabPage>
                   Expanded(
                       child: visibleContextMenuListener(
                           _createSwitchBar(context))),
-                  if (stateGlobal.isPortrait.isTrue)
+                  if (widget.embeddedOverview) ...[
+                    if (widget.onAddFavorite != null)
+                      _overviewSoftBtn(
+                        context: context,
+                        icon: Icons.add_rounded,
+                        label: '预存设备',
+                        onTap: widget.onAddFavorite!,
+                      ),
+                    if (widget.onScanLan != null) ...[
+                      const SizedBox(width: 6),
+                      _overviewSoftBtn(
+                        context: context,
+                        icon: Icons.radar_rounded,
+                        label: '扫描局域网',
+                        onTap: widget.onScanLan!,
+                      ),
+                    ],
+                  ] else if (stateGlobal.isPortrait.isTrue)
                     ..._portraitRightActions(context)
                   else
                     ..._landscapeRightActions(context)
@@ -149,14 +238,16 @@ class _PeerTabPageState extends State<PeerTabPage>
     final model = Provider.of<PeerTabModel>(context);
     if (isDesktop && stateGlobal.isPortrait.isFalse) {
       final modern = ModernThemeExtension.of(context);
+      final usePillContainer = modern.isDark || widget.embeddedOverview;
+      final displayIndexes = _displayTabIndexes(model);
       var counter = -1;
       final list = ReorderableListView(
         buildDefaultDragHandles: false,
         onReorder: model.reorder,
         scrollDirection: Axis.horizontal,
-        shrinkWrap: modern.isDark,
+        shrinkWrap: usePillContainer,
         physics: const NeverScrollableScrollPhysics(),
-        children: model.visibleEnabledOrderedIndexs.map((t) {
+        children: displayIndexes.map((t) {
           final selected = model.currentTab == t;
           final hover = false.obs;
           counter += 1;
@@ -166,9 +257,9 @@ class _PeerTabPageState extends State<PeerTabPage>
             child: Obx(() {
               final isHovered = hover.value;
               final textColor = selected
-                  ? (modern.isDark ? modern.textPrimary : modern.accent)
+                  ? (usePillContainer ? modern.textPrimary : modern.accent)
                   : (isHovered ? modern.textPrimary : modern.textSecondary);
-              final decoration = modern.isDark
+              final decoration = usePillContainer
                   ? BoxDecoration(
                       color: selected
                           ? modern.surfaceHover
@@ -210,14 +301,14 @@ class _PeerTabPageState extends State<PeerTabPage>
                     duration: const Duration(milliseconds: 120),
                     alignment: Alignment.center,
                     margin: EdgeInsets.symmetric(
-                        horizontal: modern.isDark ? 2 : 0),
+                        horizontal: usePillContainer ? 2 : 0),
                     padding: EdgeInsets.symmetric(
-                        horizontal: modern.isDark ? 12 : 10),
+                        horizontal: usePillContainer ? 11 : 10),
                     decoration: decoration,
                     child: Text(
                       model.tabTooltip(t),
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: widget.embeddedOverview ? 12 : 13,
                         fontWeight:
                             selected ? FontWeight.w600 : FontWeight.w500,
                         color: textColor,
@@ -230,16 +321,16 @@ class _PeerTabPageState extends State<PeerTabPage>
           );
         }).toList(),
       );
-      if (modern.isDark) {
+      if (usePillContainer) {
         return Align(
           alignment: Alignment.centerLeft,
           child: Container(
-            height: 34,
-            padding: const EdgeInsets.all(3),
+            height: 32,
+            padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               color: modern.surfaceSubtle,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: modern.border, width: 1),
+              border: Border.all(color: modern.borderStrong, width: 1),
             ),
             child: list,
           ),
@@ -299,25 +390,27 @@ class _PeerTabPageState extends State<PeerTabPage>
 
   Widget _createPeersView() {
     final model = Provider.of<PeerTabModel>(context);
+    final allowed = _displayTabIndexes(model);
     Widget child;
-    if (model.visibleEnabledOrderedIndexs.isEmpty) {
+    if (allowed.isEmpty) {
       child = visibleContextMenuListener(Row(
         children: [Expanded(child: InkWell())],
       ));
     } else {
-      if (model.visibleEnabledOrderedIndexs.contains(model.currentTab)) {
+      if (allowed.contains(model.currentTab)) {
         child = entries[model.currentTab].widget;
       } else {
-        debugPrint("should not happen! currentTab not in visibleIndexs");
         Future.delayed(Duration.zero, () {
-          model.setCurrentTab(model.visibleEnabledOrderedIndexs[0]);
+          model.setCurrentTab(allowed[0]);
         });
-        child = entries[0].widget;
+        child = entries[allowed[0]].widget;
       }
     }
     return Expanded(
         child: child.marginSymmetric(
-            vertical: (isDesktop || isWebDesktop) ? 12.0 : 6.0));
+            vertical: widget.embeddedOverview
+                ? 8.0
+                : ((isDesktop || isWebDesktop) ? 12.0 : 6.0)));
   }
 
   Widget _createRefresh(

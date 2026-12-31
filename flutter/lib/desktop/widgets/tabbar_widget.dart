@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 import 'dart:ui' as ui;
 
 import 'package:bot_toast/bot_toast.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
 import 'package:flutter_hbb/desktop/pages/view_camera_page.dart';
+import 'package:flutter_hbb/desktop/theme/desktop_skin.dart';
 import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/main.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -532,10 +534,13 @@ class _DesktopTabState extends State<DesktopTab>
     final modern = ModernThemeExtension.of(context);
     return Column(children: [
       Obx(() {
+        final skinCfg = DesktopSkinController.instance.config.value;
+        final useGlassBar =
+            tabType == DesktopTabType.main && skinCfg.isGlassActive;
         if (stateGlobal.showTabBar.isTrue &&
             !(kUseCompatibleUiMode && isHideSingleItem())) {
           final showBottomDivider = _showTabBarBottomDivider(tabType);
-          return Container(
+          final bar = Container(
             height: _kTabBarHeight,
             color: modern.titlebarBg,
             child: Column(
@@ -554,6 +559,15 @@ class _DesktopTabState extends State<DesktopTab>
               ],
             ),
           );
+          if (useGlassBar) {
+            return ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: bar,
+              ),
+            );
+          }
+          return bar;
         } else {
           return Offstage();
         }

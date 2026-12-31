@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/page_body.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_keyboard_shortcuts_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/desktop/theme/desktop_skin.dart';
 import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/mobile/widgets/dialog.dart';
@@ -280,14 +282,16 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final modern = ModernThemeExtension.of(context);
-    return Scaffold(
-      backgroundColor: modern.sidebarBg,
-      body: _buildBlock(
+    return Obx(() {
+      final skinCfg = DesktopSkinController.instance.config.value;
+      final modern = ModernThemeExtension.of(context);
+      final isGlass = !isWeb && skinCfg.isGlassActive;
+      final isDark = skinCfg.isDarkSurface(Theme.of(context).brightness);
+      final content = _buildBlock(
         children: <Widget>[
           Container(
             width: _kTabWidth,
-            color: modern.sidebarBg,
+            color: isGlass ? skinCfg.glassFillSoft(isDark) : modern.sidebarBg,
             child: Column(
               children: [
                 _header(context),
@@ -299,7 +303,11 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
           VerticalDivider(width: 1, thickness: 1, color: modern.border),
           Expanded(
             child: Container(
-              color: modern.canvasBg,
+              color: isGlass
+                  ? (isDark
+                      ? const Color(0xFF0B1224).withOpacity(0.30)
+                      : Colors.white.withOpacity(0.24))
+                  : modern.canvasBg,
               child: PageView(
                 controller: controller,
                 physics: NeverScrollableScrollPhysics(),
@@ -308,8 +316,19 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
             ),
           )
         ],
-      ),
-    );
+      );
+      return Scaffold(
+        backgroundColor: isGlass ? Colors.transparent : modern.sidebarBg,
+        body: isGlass
+            ? ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                  child: content,
+                ),
+              )
+            : content,
+      );
+    });
   }
 
   Widget _header(BuildContext context) {
@@ -497,6 +516,8 @@ class _GeneralState extends State<_General> {
       controller: scrollController,
       children: [
         if (!isWeb) service(),
+        if (!isWeb && !bind.isIncomingOnly() && !bind.isOutgoingOnly())
+          homeLayoutAndSkin(),
         theme(),
         _Card(title: 'Language', children: [language()]),
         if (!isWeb) hwcodec(),
@@ -507,6 +528,116 @@ class _GeneralState extends State<_General> {
         if (!bind.isIncomingOnly()) keyboardShortcuts(),
       ],
     ).marginOnly(bottom: _kListViewBottomMargin);
+  }
+
+  Widget homeLayoutAndSkin() {
+    DesktopSkinController.instance.ensureLoaded();
+    return Obx(() {
+      final cfg = DesktopSkinController.instance.config.value;
+      final ctrl = DesktopSkinController.instance;
+      final modern = ModernThemeExtension.of(context);
+      final quickSkins = const <(DesktopSkinId, String)>[
+        (DesktopSkinId.sunrise, '晨曦日出'),
+        (DesktopSkinId.sunset, '暮色夕阳'),
+        (DesktopSkinId.snow, '凛冬雪景'),
+        (DesktopSkinId.auroraLight, '晴空极光'),
+        (DesktopSkinId.auroraDark, '极夜深空'),
+        (DesktopSkinId.classic, '经典纯净'),
+      ];
+
+      return Column(
+        children: [
+          _Card(title: '主页布局', children: [
+            _Radio<DesktopHomeLayout>(
+              context,
+              value: DesktopHomeLayout.stackedOverview,
+              groupValue: cfg.homeLayout,
+              label: '上下通栏一屏总览（推荐：上名片状态，下通栏设备）',
+              onChanged: (v) => ctrl.setHomeLayout(v),
+            ),
+            _Radio<DesktopHomeLayout>(
+              context,
+              value: DesktopHomeLayout.splitOverview,
+              groupValue: cfg.homeLayout,
+              label: '左右双浮卡一屏总览（左本机信息，右设备卡片）',
+              onChanged: (v) => ctrl.setHomeLayout(v),
+            ),
+          ]),
+          _Card(title: '外观皮肤', children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ...quickSkins.map((entry) {
+                    final selected = cfg.skinId == entry.$1;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => ctrl.setSkin(entry.$1),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 120),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? modern.accentSoft
+                              : modern.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: selected ? modern.accent : modern.borderStrong,
+                            width: selected ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Text(
+                          entry.$2,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
+                            color: selected
+                                ? modern.accent
+                                : modern.textPrimary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => showDesktopSkinPickerDialog(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: modern.accent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(Icons.palette_outlined,
+                              size: 13, color: Colors.white),
+                          SizedBox(width: 5),
+                          Text(
+                            '自定义颜色 / 上传图片…',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ]),
+        ],
+      );
+    });
   }
 
   Widget keyboardShortcuts() {

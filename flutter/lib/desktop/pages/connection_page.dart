@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/theme/desktop_skin.dart';
 import 'package:flutter_hbb/desktop/theme/modern_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -327,7 +328,8 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
 
 /// Connection page for connecting to a remote peer.
 class ConnectionPage extends StatefulWidget {
-  const ConnectionPage({Key? key}) : super(key: key);
+  final bool headerOnly;
+  const ConnectionPage({Key? key, this.headerOnly = false}) : super(key: key);
 
   @override
   State<ConnectionPage> createState() => _ConnectionPageState();
@@ -441,6 +443,9 @@ class _ConnectionPageState extends State<ConnectionPage>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.headerOnly) {
+      return _buildRemoteIDTextField(context, compactOverview: true);
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 12),
       child: Column(
@@ -509,48 +514,63 @@ class _ConnectionPageState extends State<ConnectionPage>
 
   /// UI for the remote ID TextField.
   /// Search for a peer.
-  Widget _buildRemoteIDTextField(BuildContext context) {
+  Widget _buildRemoteIDTextField(BuildContext context,
+      {bool compactOverview = false}) {
     final modern = ModernThemeExtension.of(context);
-    final w = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        getConnectionPageTitle(context, false).marginOnly(bottom: 12),
-        Obx(() => AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              height: 50,
-              padding: const EdgeInsets.only(left: 16, right: 6),
-              decoration: BoxDecoration(
-                color: modern.isDark ? modern.surfaceSubtle : modern.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: _idInputFocused.value
-                      ? modern.accent
-                      : modern.borderStrong,
-                  width: _idInputFocused.value ? 1.5 : 1,
-                ),
-                boxShadow: _idInputFocused.value
-                    ? [
-                        BoxShadow(
-                          color: modern.accent.withOpacity(0.14),
-                          blurRadius: 10,
-                          spreadRadius: 0,
-                        ),
-                      ]
-                    : (modern.isDark
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: modern.cardShadow,
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ]),
+    final inputBox = Obx(() {
+      final focused = _idInputFocused.value;
+      final cfg = DesktopSkinController.instance.config.value;
+      final isDark = cfg.isDarkSurface(Theme.of(context).brightness);
+      final barBg = compactOverview
+          ? cfg.glassFillStrong(isDark)
+          : (modern.isDark ? modern.surfaceSubtle : modern.surface);
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        height: compactOverview ? 48 : 50,
+        padding: EdgeInsets.only(left: compactOverview ? 14 : 16, right: 6),
+        decoration: BoxDecoration(
+          color: barBg,
+          borderRadius: BorderRadius.circular(compactOverview ? 13 : 12),
+          border: Border.all(
+            color: focused
+                ? modern.accent
+                : (compactOverview
+                    ? cfg.glassBorder(isDark)
+                    : modern.borderStrong),
+            width: focused ? 1.5 : 1,
+          ),
+          boxShadow: focused
+              ? [
+                  BoxShadow(
+                    color: modern.accent.withOpacity(0.16),
+                    blurRadius: 12,
+                    spreadRadius: 0,
+                  ),
+                ]
+              : (modern.isDark && !cfg.isGlassActive
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: Colors.black
+                            .withOpacity(cfg.isGlassActive ? 0.08 : 0.05),
+                        blurRadius: compactOverview ? 14 : 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (compactOverview) ...[
+              Icon(
+                Icons.desktop_windows_rounded,
+                size: 17,
+                color: modern.accent,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                      child: RawAutocomplete<Peer>(
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+                child: RawAutocomplete<Peer>(
                     optionsBuilder: (TextEditingValue textEditingValue) {
                       if (textEditingValue.text == '') {
                         _autocompleteOpts = const Iterable<Peer>.empty();
@@ -726,13 +746,17 @@ class _ConnectionPageState extends State<ConnectionPage>
                     },
                   )),
                   const SizedBox(width: 10),
-                  SizedBox(
+                  Container(
                     height: 36.0,
+                    decoration: BoxDecoration(
+                      gradient: cfg.accentGradient(isDark),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         elevation: 0,
                         shadowColor: Colors.transparent,
-                        backgroundColor: modern.accent,
+                        backgroundColor: Colors.transparent,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         shape: RoundedRectangleBorder(
@@ -870,7 +894,16 @@ class _ConnectionPageState extends State<ConnectionPage>
                   ),
                 ],
               ),
-            )),
+            );
+    });
+    if (compactOverview) {
+      return inputBox;
+    }
+    final w = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        getConnectionPageTitle(context, false).marginOnly(bottom: 12),
+        inputBox,
       ],
     );
     return Container(
